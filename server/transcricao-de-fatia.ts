@@ -42,8 +42,18 @@ import { gerarComAudioNoGemini } from "./gemini";
  */
 export type Segmento = { inicio: number; fim: number; falante: string; texto: string; lacuna?: true; idioma?: string };
 
+/**
+ * Onde está a amostra de uma voz já rotulada: a parte (seq) e o trecho dentro
+ * dela, em segundos contados do começo da parte. Vai no contexto, sem o áudio:
+ * a fila corta a amostra do áudio da parte quando precisa dela.
+ */
+export type TrechoDaAmostra = { rotulo: string; seq: number; inicio: number; duracao: number };
+
 /** O que a fatia anterior passa adiante. */
-export type ContextoDaFatiaAnterior = { falantes: string[]; ultimasFalas: Segmento[] };
+export type ContextoDaFatiaAnterior = { falantes: string[]; ultimasFalas: Segmento[]; amostras?: TrechoDaAmostra[] };
+
+/** A amostra de uma voz já rotulada, cortada, como vai no pedido da parte. */
+export type AmostraDeVoz = { rotulo: string; audio: Buffer; mimeType: string };
 
 /**
  * A marca que a junção que retranscreve (H17, server/juntar-reunioes.ts) põe
@@ -269,6 +279,22 @@ export function regraDaVozDaDona(): string {
 export const TEXTO_DA_AMOSTRA_DA_VOZ = "Amostra da voz da dona da reunião (só para reconhecer a voz; não transcreva):";
 export const TEXTO_DO_TRECHO_COM_AMOSTRA = "Trecho da reunião a transcrever:";
 
+/** O texto que apresenta a amostra de uma voz já rotulada nos trechos anteriores. */
+export function textoDaAmostraDaVoz(rotulo: string): string {
+  return `Amostra da voz "${rotulo}", de um trecho anterior desta reunião (só para reconhecer a voz; não transcreva):`;
+}
+
+/**
+ * A regra das amostras das vozes já rotuladas. Sem elas, a parte só recebia o
+ * TEXTO das últimas falas, e a IA não tinha como saber qual voz era o "F3" de
+ * antes: no teste de 2 h com 7 vozes (28/11/2026), 94% das palavras iam para a
+ * pessoa certa dentro de cada parte de 10 min, e só 49% na reunião inteira,
+ * porque o mesmo rótulo era outra pessoa em outra parte.
+ */
+export function regraDasAmostrasDasVozes(rotulos: ReadonlyArray<string>): string {
+  return `Antes do trecho vão AMOSTRAS de vozes já identificadas nos trechos anteriores, cada uma com o rótulo dela (${rotulos.map(r => `"${r}"`).join(", ")}): não as transcreva. Compare cada voz do trecho com as amostras pelo som (timbre, altura, sotaque, ritmo), não pelo assunto: a voz igual à de uma amostra leva o rótulo dela, também quando fala pouco ou só aparece numa interrupção.`;
+}
+
 /**
  * A regra das vozes do prompt da parte. A mesma voz mantém o rótulo também
  * quando interrompe, fala por cima ou só responde "sim": no teste manual T22
@@ -281,7 +307,7 @@ export const TEXTO_DO_TRECHO_COM_AMOSTRA = "Trecho da reunião a transcrever:";
  */
 export const REGRA_DAS_VOZES = '3) Separe as vozes: cada fala é um item, e "falante" é "F1", "F2", "F3"... A mesma voz fica sempre com o mesmo rótulo, do começo ao fim do trecho, também quando interrompe outra pessoa, fala ao mesmo tempo que ela, volta depois de um tempo calada ou diz uma palavra só ("sim", "isso", "não"). Interrupção, fala sobreposta e resposta curta não são sinal de voz nova: antes de criar um rótulo, compare a voz com as que já têm rótulo, e crie um novo só para uma voz que ainda não falou. Na fala sobreposta, cada voz é um item, com o próprio rótulo. Nunca use nomes de pessoas no rótulo.';
 
-export function promptDaFatia(input: { idioma: EscolhaDoIdioma; duracaoSegundos: number; anterior?: ContextoDaFatiaAnterior; vozDaDona?: boolean }): string {
+export function promptDaFatia(input: { idioma: EscolhaDoIdioma; duracaoSegundos: number; anterior?: ContextoDaFatiaAnterior; vozDaDona?: boolean; amostrasDasVozes?: ReadonlyArray<string> }): string {
   // As partes têm até 12 min (DURACAO_MAXIMA_DA_PARTE_SEGUNDOS); o "H:MM:SS"
   // só vale para a bancada, que aceita parte de qualquer tamanho.
   const comHoras = input.duracaoSegundos >= 3600;
@@ -306,6 +332,7 @@ export function promptDaFatia(input: { idioma: EscolhaDoIdioma; duracaoSegundos:
   let proximaRegra = 6;
   if (input.idioma === IDIOMA_AUTOMATICO) linhas.push(`${proximaRegra++}) ${REGRA_DO_IDIOMA_DA_FALA}`);
   if (input.vozDaDona) linhas.push(`${proximaRegra++}) ${regraDaVozDaDona()}`);
+  if (input.amostrasDasVozes?.length) linhas.push(`${proximaRegra++}) ${regraDasAmostrasDasVozes(input.amostrasDasVozes)}`);
   if (input.anterior && (input.anterior.falantes.length || input.anterior.ultimasFalas.length)) {
     // Só os rótulos na lista: "F1 (a dona)" ali o modelo copiaria como rótulo
     // (FALANTE_VALIDO o recusa). Quem é a dona vai numa frase à parte.
@@ -505,14 +532,67 @@ function arredondar(segundos: number) {
   return Math.round(segundos * 10) / 10;
 }
 
-/** As vozes e as últimas falas que a fatia passa à seguinte. */
-export function contextoParaAProxima(segmentos: Segmento[], anterior?: ContextoDaFatiaAnterior): ContextoDaFatiaAnterior {
+// A amostra de cada voz: de uma fala sozinha de pelo menos 5 s, sem o
+// primeiro meio segundo (a passagem de uma voz à outra), com até 10 s. Vão no
+// máximo 8 vozes (cerca de 2 mil tokens de áudio, menos de US$ 0,002 por parte).
+const FALA_MINIMA_DA_AMOSTRA_SEGUNDOS = 5;
+const DURACAO_DA_AMOSTRA_SEGUNDOS = 10;
+const FOLGA_DO_COMECO_DA_AMOSTRA_SEGUNDOS = 0.5;
+export const AMOSTRAS_DE_VOZ_POR_PARTE = 8;
+
+/**
+ * As amostras das vozes desta parte que ainda não têm uma: para cada rótulo, a
+ * fala mais longa em que ninguém mais fala ao mesmo tempo (a sobreposta
+ * mistura duas vozes). `semAmostra`: os rótulos que não precisam dela (o da
+ * dona, quando a amostra dela vai junto).
+ */
+export function escolherAmostrasDasVozes(
+  segmentos: ReadonlyArray<Segmento>,
+  parte: { seq: number; inicioSegundos: number },
+  jaTem: ReadonlyArray<TrechoDaAmostra>,
+  semAmostra: ReadonlyArray<string> = [],
+): TrechoDaAmostra[] {
+  const falas = segmentos.filter(s => !s.lacuna && numeroDoRotulo(s.falante));
+  const melhor = new Map<string, Segmento>();
+  for (const fala of falas) {
+    if (semAmostra.includes(fala.falante) || jaTem.some(a => a.rotulo === fala.falante)) continue;
+    if (fala.fim - fala.inicio < FALA_MINIMA_DA_AMOSTRA_SEGUNDOS) continue;
+    const sobreposta = falas.some(outra => outra !== fala && outra.falante !== fala.falante && outra.inicio < fala.fim && outra.fim > fala.inicio);
+    if (sobreposta) continue;
+    const atual = melhor.get(fala.falante);
+    if (!atual || fala.fim - fala.inicio > atual.fim - atual.inicio) melhor.set(fala.falante, fala);
+  }
+  const vagas = Math.max(0, AMOSTRAS_DE_VOZ_POR_PARTE - jaTem.length);
+  return Array.from(melhor.values())
+    .sort((a, b) => numeroDoRotulo(a.falante) - numeroDoRotulo(b.falante))
+    .slice(0, vagas)
+    .map(fala => ({
+      rotulo: fala.falante,
+      seq: parte.seq,
+      inicio: arredondar(Math.max(0, fala.inicio - parte.inicioSegundos) + FOLGA_DO_COMECO_DA_AMOSTRA_SEGUNDOS),
+      duracao: arredondar(Math.min(DURACAO_DA_AMOSTRA_SEGUNDOS, fala.fim - fala.inicio - FOLGA_DO_COMECO_DA_AMOSTRA_SEGUNDOS)),
+    }));
+}
+
+/**
+ * As vozes, as últimas falas e as amostras das vozes que a fatia passa à
+ * seguinte. Com `parte`, as vozes desta parte que ainda não têm amostra
+ * ganham uma (escolherAmostrasDasVozes); a amostra já escolhida fica.
+ */
+export function contextoParaAProxima(
+  segmentos: Segmento[],
+  anterior?: ContextoDaFatiaAnterior,
+  parte?: { seq: number; inicioSegundos: number; semAmostra?: string[] },
+): ContextoDaFatiaAnterior {
   const falantes = new Set(anterior?.falantes ?? []);
   for (const s of segmentos) if (!s.lacuna) falantes.add(s.falante);
   const falas = segmentos.filter(s => !s.lacuna);
+  const jaTem = (anterior?.amostras ?? []).filter(a => !parte?.semAmostra?.includes(a.rotulo));
+  const amostras = parte ? [...jaTem, ...escolherAmostrasDasVozes(segmentos, parte, jaTem, parte.semAmostra)] : jaTem;
   return {
     falantes: Array.from(falantes).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))),
     ultimasFalas: falas.length ? falas.slice(-FALAS_DE_CONTEXTO) : (anterior?.ultimasFalas ?? []),
+    ...(amostras.length ? { amostras } : {}),
   };
 }
 
@@ -534,18 +614,27 @@ export async function transcreverFatia(input: {
   // A amostra da voz da dona (H3d, server/perfil-de-voz.ts): vai antes do
   // trecho, e a voz dela leva o rótulo fixo (ROTULO_DA_VOZ_DA_DONA).
   amostraDaVoz?: { audio: Buffer; mimeType: string };
+  // As amostras das vozes já rotuladas nas partes anteriores (cortadas pela
+  // fila de TrechoDaAmostra): vão antes do trecho, depois da da dona.
+  amostrasDasVozes?: ReadonlyArray<AmostraDeVoz>;
 }): Promise<{ segmentos: Segmento[]; idioma: EscolhaDoIdioma; modelo: string; tempos?: TemposDaParte }> {
   // A escolha da reunião: um idioma falado (G16: os 10 da tela e os outros que
   // a IA transcreve) ou "Detectar sozinho". Sem escolha que valha, o padrão.
   const idioma = escolhaDoIdioma(input.idioma) ?? IDIOMA_DA_REUNIAO_PADRAO;
+  const vozes = input.amostrasDasVozes ?? [];
+  const antes = [
+    ...(input.amostraDaVoz ? [{ ...input.amostraDaVoz, texto: TEXTO_DA_AMOSTRA_DA_VOZ }] : []),
+    ...vozes.map(amostra => ({ audio: amostra.audio, mimeType: amostra.mimeType, texto: textoDaAmostraDaVoz(amostra.rotulo) })),
+  ];
   const { texto, modelo } = await gerarComAudioNoGemini({
     audio: input.audio,
     mimeType: input.mimeType,
-    prompt: promptDaFatia({ idioma, duracaoSegundos: input.duracaoSegundos, anterior: input.anterior, vozDaDona: !!input.amostraDaVoz }),
+    prompt: promptDaFatia({
+      idioma, duracaoSegundos: input.duracaoSegundos, anterior: input.anterior, vozDaDona: !!input.amostraDaVoz,
+      amostrasDasVozes: vozes.map(amostra => amostra.rotulo),
+    }),
     esquemaJson: esquemaDaFatia(idioma),
-    ...(input.amostraDaVoz ? {
-      amostraDaVoz: { ...input.amostraDaVoz, texto: TEXTO_DA_AMOSTRA_DA_VOZ, rotuloDoTrecho: TEXTO_DO_TRECHO_COM_AMOSTRA },
-    } : {}),
+    ...(antes.length ? { antes, rotuloDoTrecho: TEXTO_DO_TRECHO_COM_AMOSTRA } : {}),
   });
   let bruto: unknown;
   try {

@@ -436,24 +436,26 @@ function tipoDoAudioNoGemini(mimeType: string): string {
 
 /**
  * A transcrição de uma parte da gravação em partes (server/transcricao-de-fatia.ts):
- * o áudio inline, com o teto da parte, pela chamada genérica. Com a amostra
- * da voz da dona (H3d), ela vai antes do trecho, cada um com o texto que o
- * apresenta.
+ * o áudio inline, com o teto da parte, pela chamada genérica. As amostras (a
+ * da voz da dona, H3d, e as das vozes já rotuladas nas partes anteriores) vão
+ * antes do trecho, cada uma com o texto que a apresenta, e o trecho com
+ * `rotuloDoTrecho`.
  */
 export async function gerarComAudioNoGemini(input: {
   audio: Buffer;
   mimeType: string;
   prompt: string;
   esquemaJson?: unknown;
-  amostraDaVoz?: { audio: Buffer; mimeType: string; texto: string; rotuloDoTrecho: string };
+  antes?: ReadonlyArray<{ audio: Buffer; mimeType: string; texto: string }>;
+  rotuloDoTrecho?: string;
 }): Promise<{ texto: string; modelo: string }> {
-  const amostra = input.amostraDaVoz;
+  const antes = input.antes ?? [];
   return gerarComArquivoNoGemini({
     bytes: input.audio, mimeType: tipoDoAudioNoGemini(input.mimeType), prompt: input.prompt, esquemaJson: input.esquemaJson,
     tetoInlineBytes: TETO_INLINE_DO_AUDIO_BYTES,
-    ...(amostra ? {
-      antes: [{ texto: amostra.texto, bytes: amostra.audio, mimeType: tipoDoAudioNoGemini(amostra.mimeType) }],
-      rotuloDoPrincipal: amostra.rotuloDoTrecho,
+    ...(antes.length ? {
+      antes: antes.map(amostra => ({ texto: amostra.texto, bytes: amostra.audio, mimeType: tipoDoAudioNoGemini(amostra.mimeType) })),
+      rotuloDoPrincipal: input.rotuloDoTrecho,
     } : {}),
   });
 }
