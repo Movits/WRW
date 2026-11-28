@@ -185,7 +185,7 @@ uma faixa no topo que diz isso.
   longas); H1r, H3 a H16 e H9b (resumo, perguntas, agenda e as outras funções em volta
   da reunião); R1 (reunião compartilhada); D1 (detalhe da reunião); S (sessão ocupada);
   DOC-0 (o próprio desenho); e DOC-1 e DOC-2 (as decisões de 12/11 a 15/11 e o desenho
-  atualizado depois da fila). A numeração tem lacunas: a G1 virou G1a e G1b, da H1 sobrou
+  da H5, da H7 e da H9 como foram entregues, depois da fila). A numeração tem lacunas: a G1 virou G1a e G1b, da H1 sobrou
   a H1r, a H2 e a G11 foram absorvidas pela D1, e a G12 saiu do plano. Em 15/11, algumas
   foram divididas em PRs menores, como a H4 (H4a1, H4a2, H4b, H4c e H4d) e a G13 (G13a e
   G13b). Valem só dentro desse plano e não são os ajustes A1 a A14 nem as decisões D1, D2…
