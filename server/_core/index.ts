@@ -14,6 +14,7 @@ import { registrarRotaDoAnexoDoLink } from "../anexos-do-resumo";
 import { registrarRotasDaGoogleAgenda } from "../rotas-da-google-agenda";
 import { registrarRotasDeEntrarComGoogle } from "../rotas-de-entrar-com-google";
 import { registrarAssetLinks } from "../assetlinks";
+import { redirecionarAoDominio } from "./redirecionar-ao-dominio";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
@@ -161,6 +162,10 @@ async function startServer() {
   // `req.ip` sai um proxy interno, não a visitante: o limite por IP usa o
   // CF-Connecting-IP (ver ip-da-cliente.ts). Não mexer sem medir os saltos.
   app.set("trust proxy", 1);
+
+  // A8: a página aberta pelo .onrender.com vai, com 301, ao domínio próprio
+  // (FRONTEND_URL). A API fica onde está (ver redirecionar-ao-dominio.ts).
+  app.use(redirecionarAoDominio);
 
   // V-05: Headers de segurança HTTP via Helmet (CSP rigoroso). As diretivas
   // vivem em csp.ts; o script-src só afrouxa quando o Vite roda em middleware

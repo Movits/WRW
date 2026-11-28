@@ -11,7 +11,8 @@ atualiza um `*.test.ts` ao lado (ver "Testes do servidor", no fim).
 
 A entrada real é `server/_core/index.ts` (carrega o `.env` com `dotenv`). Ordem:
 migrações no boot (só em produção: roda `scripts/migrar.mjs` como processo filho antes de
-aceitar tráfego; falha aborta a subida e o Render mantém a versão anterior no ar), helmet,
+aceitar tráfego; falha aborta a subida e o Render mantém a versão anterior no ar), o
+redirecionamento das páginas do `.onrender.com` ao `FRONTEND_URL` (A8, `_core/redirecionar-ao-dominio.ts`), helmet,
 compression, cabeçalhos de segurança, bloqueio de scanners, rate limit global, body
 parsers, proxy de storage, tRPC em `/api/trpc` e, por fim, Vite em middleware (dev) ou
 estático de `dist/public` (prod). Não há proxy de dev: front e API na mesma origem.

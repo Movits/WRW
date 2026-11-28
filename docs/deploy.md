@@ -74,7 +74,9 @@ a aplicação fala MySQL pelo driver `mysql2`.
 6. Depois do primeiro deploy, voltar em *Environment* e apontar `FRONTEND_URL` para o
    endereço público do site. Em produção, ele é `https://wrwglobal.org`, e o www
    redireciona para ele com 301 (painel do Render, conferido pelo Roberto em 21/11/2026,
-   às 13:35). O endereço `*.onrender.com` só serve enquanto não há domínio próprio.
+   às 13:35). Com o `FRONTEND_URL` https, as páginas abertas pelo `*.onrender.com` vão
+   com 301 ao mesmo caminho nele; a API (`/api/`) continua respondendo lá (A8,
+   `server/_core/redirecionar-ao-dominio.ts`).
 
 **Plano gratuito × pago:** no plano gratuito do Render, o serviço dorme depois de um
 tempo sem acesso, e a primeira visita seguinte demora de 30 a 60 segundos. O serviço
@@ -425,7 +427,7 @@ e uma opcional:
 | Variável | Para quê | Valor |
 |---|---|---|
 | `DATABASE_URL` | criar e apagar as contas QA, ler auditoria e migrações | a URI do Aiven, com o `ssl` já ajustado |
-| `EXAME_BASE_URL` | opcional: o site examinado | padrão `https://mmm-gud5.onrender.com`; `http://localhost:3000` examina o `pnpm dev` |
+| `EXAME_BASE_URL` | opcional: o site examinado | padrão `https://wrwglobal.org` (era o `.onrender.com` até a A8, que redireciona as páginas de lá com 301); `http://localhost:3000` examina o `pnpm dev` |
 
 `EXAME_BASE_URL` também pode vir do ambiente (`EXAME_BASE_URL=... node ...`), e aí
 vence o valor do arquivo. `JWT_SECRET` não é necessário: o exame faz login pela
