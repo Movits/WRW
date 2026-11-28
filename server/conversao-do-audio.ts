@@ -517,11 +517,16 @@ export const PRAZO_DA_PARTE_CONVERTIDA_MS = 120_000;
 /** O MP3 da parte convertida nunca passa disto: 12 min a 64 kbps são ~5,8 MB. */
 export const PARTE_CONVERTIDA_MAX_BYTES = 16 * 1024 * 1024;
 
-/** O ffmpeg que lê a parte do arquivo e escreve o MP3 (mono, 24 kHz, a taxa do áudio baixado), no máximo `segundos`. */
-export function argumentosDaParteEmMp3(arquivo: string, segundos: number): string[] {
+/**
+ * O ffmpeg que lê a parte do arquivo e escreve o MP3 (mono, 24 kHz, a taxa do
+ * áudio baixado), no máximo `segundos`; com `inicio`, a partir desse segundo
+ * (a amostra de uma voz, server/fila-de-transcricao.ts).
+ */
+export function argumentosDaParteEmMp3(arquivo: string, segundos: number, inicio = 0): string[] {
   return [
     "-hide_banner", "-nostdin", "-loglevel", "error",
     "-protocol_whitelist", "file", "-format_whitelist", FORMATOS_LIDOS, "-codec_whitelist", DECODIFICADORES,
+    ...(inicio > 0 ? ["-ss", String(inicio)] : []),
     "-i", arquivo,
     "-map", "0:a:0", "-vn", "-sn", "-dn", "-t", String(segundos),
     "-ac", "1", "-ar", String(AMOSTRAS_POR_SEGUNDO_DO_AUDIO),
@@ -546,7 +551,7 @@ export function argumentosDaParteEmMp3(arquivo: string, segundos: number): strin
  */
 export async function converterParteEmMp3(
   bytes: Buffer, mimeType: string, segundosNoMaximo: number,
-  deps: Pick<DependenciasDaConversao, "ffmpeg" | "pastaTemporaria" | "avisar" | "aoIniciar" | "prioridade" | "usuario" | "spawn"> & { prazoMs?: number } = {},
+  deps: Pick<DependenciasDaConversao, "ffmpeg" | "pastaTemporaria" | "avisar" | "aoIniciar" | "prioridade" | "usuario" | "spawn"> & { prazoMs?: number; inicioSegundos?: number } = {},
 ): Promise<Buffer> {
   if (!bytes.length) throw new Error("Sem áudio para converter.");
   const avisar = deps.avisar ?? (mensagem => console.error(mensagem));
@@ -559,7 +564,7 @@ export async function converterParteEmMp3(
     await chmod(pasta, 0o711).catch(() => undefined);
     const arquivo = path.join(pasta, `parte.${EXTENSAO[mimeType] ?? "bin"}`);
     await writeFile(arquivo, bytes, { mode: 0o644 });
-    processo = await iniciarFfmpeg(deps.ffmpeg ?? "ffmpeg", argumentosDaParteEmMp3(arquivo, Math.ceil(segundosNoMaximo)), controle.signal, {
+    processo = await iniciarFfmpeg(deps.ffmpeg ?? "ffmpeg", argumentosDaParteEmMp3(arquivo, deps.inicioSegundos ? segundosNoMaximo : Math.ceil(segundosNoMaximo), deps.inicioSegundos), controle.signal, {
       avisar, aoIniciar: deps.aoIniciar, prioridade: deps.prioridade, usuario: deps.usuario, spawn: deps.spawn,
     });
     const pedacos: Buffer[] = [];

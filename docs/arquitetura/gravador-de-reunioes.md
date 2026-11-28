@@ -232,7 +232,12 @@ gravação contínua).
    servidor, nunca o polling da tela. Assim um deploy no meio não derruba a reunião.
 5. **Transcrição por fatia no Gemini**, com falantes e tempos, passando adiante os
    falantes e as últimas falas da fatia anterior. O resultado é montado numa
-   transcrição só.
+   transcrição só. Desde 28/11/2026 a fatia leva também uma amostra de até 10 s do
+   áudio de cada voz já rotulada (a fala mais longa dela sem ninguém por cima, até 8
+   vozes), cortada na hora das partes anteriores (`server/amostras-das-vozes.ts`): só
+   com o texto, a IA não sabia qual voz era o "F3" de antes. No teste de 2 h com 7
+   vozes, o rótulo certo na reunião inteira subiu de 49% para 90% das palavras, por
+   +US$ 0,01 por hora.
 6. **Janelas no lugar dos cortes** na extração, na tradução e na Memória, e as colunas
    da transcrição passam a MEDIUMTEXT.
 

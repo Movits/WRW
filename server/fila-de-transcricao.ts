@@ -5,6 +5,7 @@ import { contasDasVozes, nomesDosFalantes } from "@shared/const";
 import { ROTULO_DA_VOZ_DA_DONA } from "@shared/perfil-de-voz";
 import { meetingAudioSlices, meetings } from "../drizzle/schema";
 import { amostraDaVozDaDona } from "./perfil-de-voz";
+import { cortarAmostrasDasVozes } from "./amostras-das-vozes";
 import { descreverErroDeBanco, ehErroDeBancoIndisponivel } from "./banco-indisponivel";
 import { exigirDb } from "./db";
 import { foraDaLixeira } from "./reuniao-visivel";
@@ -295,6 +296,14 @@ async function contextoDaAnterior(db: Banco, meetingId: string, seq: number, pro
   return { inicioMs, anterior: contexto, vozDaDonaContinua: !ultimaTranscrita || parteUsouAVozDaDona(ultimaTranscrita.result) };
 }
 
+/** Onde está o áudio das partes da reunião de onde saem as amostras das vozes. */
+async function partesDaReuniao(db: Banco, meetingId: string, ownerId: string, seqs: number[]) {
+  const linhas = await db.select({ seq: meetingAudioSlices.seq, storageKey: meetingAudioSlices.storageKey, mimeType: meetingAudioSlices.mimeType })
+    .from(meetingAudioSlices)
+    .where(and(eq(meetingAudioSlices.meetingId, meetingId), eq(meetingAudioSlices.ownerId, ownerId), inArray(meetingAudioSlices.seq, Array.from(new Set(seqs)))));
+  return new Map(linhas.map(l => [l.seq, { storageKey: l.storageKey, mimeType: l.mimeType }]));
+}
+
 async function transcreverUmaParte(db: Banco, parte: { id: string; meetingId: string; seq: number }, token: string) {
   const [linha] = await db.select({
     ownerId: meetingAudioSlices.ownerId, storageKey: meetingAudioSlices.storageKey, mimeType: meetingAudioSlices.mimeType,
@@ -312,21 +321,29 @@ async function transcreverUmaParte(db: Banco, parte: { id: string; meetingId: st
     // O perfil de voz da dona (H3d, server/perfil-de-voz.ts): a amostra vai
     // junto, e a voz dela sai com o rótulo fixo. Sem perfil, como antes.
     let amostra = vozDaDonaContinua ? await amostraDaVozDaDona(db, linha.ownerId) : null;
+    // As amostras das vozes já rotuladas nas partes anteriores, cortadas do
+    // áudio delas (server/amostras-das-vozes.ts): sem elas, a IA só tinha o
+    // texto das últimas falas para saber quem era cada rótulo. A da dona, com o
+    // perfil, já vai à parte.
+    const trechos = (anterior?.amostras ?? []).filter(trecho => !(amostra && trecho.rotulo === ROTULO_DA_VOZ_DA_DONA));
+    let amostrasDasVozes = trechos.length ? await cortarAmostrasDasVozes(trechos, await partesDaReuniao(db, parte.meetingId, linha.ownerId, trechos.map(t => t.seq))) : [];
     const transcrever = (amostraDaVoz: typeof amostra) => comVagaDeIA(() => transcreverFatia({
       audio, mimeType: linha.mimeType, idioma: linha.idioma, inicioSegundos: inicioMs / 1000, duracaoSegundos: linha.durationMs / 1000, anterior,
-      ultimaTentativa, ...(amostraDaVoz ? { amostraDaVoz } : {}),
+      ultimaTentativa, ...(amostraDaVoz ? { amostraDaVoz } : {}), ...(amostrasDasVozes.length ? { amostrasDasVozes } : {}),
     }));
     let transcrita: Awaited<ReturnType<typeof transcrever>>;
     try {
       transcrita = await transcrever(amostra);
     } catch (erro) {
-      // A IA recusou o pedido com a amostra (uma amostra corrompida dá 400) ou
-      // cortou a resposta: a parte não paga pela amostra. Vai de novo, na mesma
-      // tentativa, sem ela, e fica sem a marca da voz da dona (as partes
-      // seguintes também seguem sem a amostra, e a montagem não liga o F1).
-      if (!amostra || !(erro instanceof GeminiRecusouChamadaError || erro instanceof GeminiRespostaCortadaError)) throw erro;
-      console.warn(`[Fila] a IA não aceitou a parte ${parte.seq} com a amostra da voz da dona (${codigoDoErro(erro)}); vai sem ela`);
+      // A IA recusou o pedido com as amostras (uma amostra corrompida dá 400) ou
+      // cortou a resposta: a parte não paga por elas. Vai de novo, na mesma
+      // tentativa, sem nenhuma, e fica sem a marca da voz da dona (as partes
+      // seguintes também seguem sem a amostra dela, e a montagem não liga o F1).
+      const levavaAmostras = !!amostra || amostrasDasVozes.length > 0;
+      if (!levavaAmostras || !(erro instanceof GeminiRecusouChamadaError || erro instanceof GeminiRespostaCortadaError)) throw erro;
+      console.warn(`[Fila] a IA não aceitou a parte ${parte.seq} com as amostras de voz (${codigoDoErro(erro)}); vai sem elas`);
       amostra = null;
+      amostrasDasVozes = [];
       transcrita = await transcrever(null);
     }
     const { modelo, tempos } = transcrita;
@@ -342,7 +359,11 @@ async function transcreverUmaParte(db: Banco, parte: { id: string; meetingId: st
       : amostra
         ? deslocarRotulosDasFalas(transcrita.segmentos, Math.max(0, maiorUsado - 1), [ROTULO_DA_VOZ_DA_DONA])
         : deslocarRotulosDasFalas(transcrita.segmentos, maiorUsado);
-    const contexto = contextoParaAProxima(segmentos, outraConversa ? { falantes: rotulosUsados, ultimasFalas: [] } : anterior);
+    // A parte com os tempos degradados não dá amostra: o trecho cortado pelo
+    // tempo dela pode ser de outra voz.
+    const contexto = contextoParaAProxima(segmentos, outraConversa ? { falantes: rotulosUsados, ultimasFalas: [] } : anterior, tempos ? undefined : {
+      seq: parte.seq, inicioSegundos: inicioMs / 1000, semAmostra: amostra ? [ROTULO_DA_VOZ_DA_DONA] : [],
+    });
     // A marca da outra conversa fica no result depois de transcrita: se a parte
     // seguinte falhar de vez, a de depois dela não herda a conversa de antes.
     const marca = ehInicioDeOutraReuniao(linha.result) ? { [MARCA_DE_OUTRA_REUNIAO]: true } : {};
