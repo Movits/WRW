@@ -6,9 +6,10 @@ os contratos). É desenho, não retrato do código: onde a `main` divergir deste
 vale a `main`. Em 10/11 entraram na `main` a A1 (#169), a A3 (#170), a A4 (#172), a G1a
 (#174) e uma primeira versão do resumo e do "Pergunte à reunião" (#171), descrita nas
 linhas da H4 e da H6. Na `main` de 15/11, a gravação ainda para em 10 minutos, também no
-gravador em partes, que só liga com `/gravar?emPartes=1` (G9, #202). A G13a (#209, aberta)
-tira esse teto no `/gravar?emPartes=1`, e a G13b, ainda sem PR, faz das partes o padrão
-para todas (ver as decisões de 15/11). Quem faz cada PR, o prazo e o status ficam no
+gravador em partes, que só liga com `/gravar?emPartes=1` (G9, #202). A G13a (#209) tirou
+esse teto no `/gravar?emPartes=1`, e a G13b (#211) fez das partes o padrão para todas;
+as duas entraram em 16/11 (ver as decisões de 15/11). A fila de 15/11 acabou: em 28/11,
+todos os pacotes dela estão na `main`, e o que ficou fora está em "As ondas". Quem faz cada PR, o prazo e o status ficam no
 Notion. O detalhe de cada PR (arquivos, testes e as correções que a revisão do desenho
 pediu) fica fora do repositório, com o Roberto: quem pegar uma PR pede esse detalhe a ele.
 
@@ -16,12 +17,12 @@ Os códigos de PR deste plano são A1 a A8, D1, G1a, G1b, G2 a G10, G13, G14, H1
 H16, H9b, R1, S, DOC-0 (este documento), DOC-1 e DOC-2. A numeração tem lacunas porque a
 revisão do desenho juntou, dividiu e tirou PRs: a G1 virou G1a e G1b; da H1 sobrou a H1r,
 e o resto foi para a A3; a H2 e a G11 foram absorvidas pela D1; a G12 saiu do plano,
-porque a importação é a H9, pelo navegador; e a H9b completa a H9 com WAV, OGG e WebM
-longos, na Onda 5. A H16, da agenda, entrou em 10/11. Em 15/11, o plano aprovado pelo
+porque a importação é a H9, pelo navegador; e a H9b completou a H9 com WAV, OGG e WebM
+longos, no Pacote 4b (#230). A H16, da agenda, entrou em 10/11. Em 15/11, o plano aprovado pelo
 Roberto dividiu PRs grandes, para cada uma caber numa rodada de revisão: a H4 virou H4a1,
 H4a2, H4b, H4c e H4d; a G13 virou G13a e G13b; e a H16 virou H16a, H16b e H16c. A H5, a H7
-e a H9 também foram divididas, e o desenho delas vem na DOC-2, depois da fila. A DOC-1
-registra as decisões de 12/11 a 15/11. Estes códigos valem só para este plano: não são os
+e a H9 também foram divididas; o desenho delas, como foram entregues, está em "A H5, a
+H7 e a H9 como foram entregues" (DOC-2). A DOC-1 registra as decisões de 12/11 a 15/11. Estes códigos valem só para este plano: não são os
 ajustes A1 a A14 nem as decisões D1, D2… do glossário, em [docs/README.md](../README.md).
 
 ## O pedido
@@ -114,7 +115,7 @@ Do Roberto. Valem sobre as de 10/11 nos dois pontos abaixo.
 - **Compartilhar por link aberto, por enquanto.** Troca o "sem link público e sem senha"
   de 10/11. A dona liga o link de uma reunião pronta, e qualquer pessoa com o endereço
   `/r/{token}` ouve a gravação, lê e traduz a transcrição e pede à IA o resumo e respostas,
-  sem conta na WRW. Com a #208 (aberta), o link passa a mostrar o resumo guardado, no
+  sem conta na WRW. Com a #208 (mesclada em 16/11), o link passou a mostrar o resumo guardado, no
   lugar do resumo pedido à IA (ver as decisões de 15/11). As perguntas à IA continuam. O
   que já entrou (em [decisoes-tomadas.md](./decisoes-tomadas.md), 12/11):
   - só leitura: excluir, reprocessar e a rede particular da dona (contatos e entidades)
@@ -363,6 +364,12 @@ G13b), a A6 e a A7, e depois a H6, a H5, a H7, a H10, a H16, a H8, a H9 e a H11 
 H4d vem por último, porque espera a Glenda. A H9b, a R1, a A8, a G14 e o app das lojas
 (M1) ficam fora desta fila.
 
+Em 28/11, a fila inteira está na `main`, e quase tudo o que ficava fora dela também. A
+H4d entrou no Pacote 2 (#217, 16/11), e a H9b no Pacote 4b (#230, 21/11). A R1 entrou
+em duas partes, a R1a (consulta da administração) e a R1b (participantes), no Pacote 6
+(#247, 25/11). A G14 saiu em duas partes (#235, 23/11, e #262, 25/11). Seguem fora da
+`main` a A8 (ver a Onda 5) e o app das lojas (M1), nas PRs abertas #180, #223 (a trava do app com Face ID ou digital) e #224.
+
 Tamanho: P é pequena, M é média e G é grande.
 
 **Onda 1: acesso e navegação.**
@@ -401,8 +408,8 @@ Tamanho: P é pequena, M é média e G é grande.
 | D1 (G) | Detalhe único: transcrição por falante, player que renova a URL, andamento, busca e tempo de fala, também na página do link aberto (`ReuniaoAberta.tsx`). | G7, S, R1 (adiada em 12/11) |
 | G9 (G) | Gravador que envia em partes por baixo, numa gravação contínua para quem grava, com cópia no aparelho até o servidor confirmar e retomada do envio. Uma trava do navegador (Web Locks) impede duas abas de enviarem a mesma gravação, e a cópia é apagada ao sair e ao excluir a conta. Entrou em 14/11 (#202) atrás de um interruptor: só liga com `/gravar?emPartes=1`, até a G13b. | D1, G4, G5, G7, S |
 | G10 (M) | Gravação longa no celular: tela acesa, aviso do iPhone, pausa e "continuar gravando". Em vez do aviso de limite, que não há mais, um aviso a cada hora completa de gravação ("1 hora de gravação", "2 horas"...), sem parar a gravação. Pela decisão de 15/11, esse aviso passa a pedir OK: na G13a (#209), ele vira o aviso que para a gravação quando ninguém responde em 10 minutos (ver a G13). | G9 |
-| H9 (G) | Importar M4A, MP3, MP4 e MOV pelas partes, com o mesmo teto de tempo da gravação: 12 h, depois da G13. O navegador corta o MP3 nas fronteiras de quadro e tira o áudio (AAC) de M4A, MP4 e MOV com o `mp4box`; do vídeo, só o áudio sai do aparelho. | G9, G13 |
-| G13 (M) | Tira o teto de tempo da gravação em partes, que até ela segue em 600 s, para todos os níveis e sem teto mensal. Pelas decisões de 15/11, no lugar do aviso sem parar da G10, a cada hora cheia de gravação um aviso pede OK e fica ativo por 10 minutos; sem resposta, a gravação para sozinha e entrega o que gravou. Fora isso, só o Encerrar para a gravação. Fica um teto técnico de 12 h por reunião, no servidor, contra gasto. O envio único em base64 (`meetings.submitRecording`, que até a H9b ainda recebe WAV, OGG e WebM) continua em 600 s e 10 MB, numa constante própria e com os textos dele, até sair na G14. Vem logo depois da H4, em duas PRs: a **G13a** (#209, aberta) traz o aviso de hora e o teto de 12 h, ainda só no `/gravar?emPartes=1`; a **G13b**, ainda sem PR, faz das partes o padrão para todas, com o `?emPartes=1` aceito e sem efeito e o `?envioUnico=1` como saída de suporte até a G14. A G13b traz também o "Descartar gravação", com confirmação, os avisos de parte recusada e de cópia no aparelho indisponível, o conserto do duplo clique em "Iniciar gravação", o painel de minutos com o limite de 12 h por reunião, o FAQ (`server/routers/faq.ts`) e os textos de tela que ainda falam em 10 minutos. A importação (H9), que agora vem depois, já nasce com o teto de 12 h. No lugar da bancada B, testes automatizados e um cartão de teste humano no Notion (ver "As duas bancadas de teste"). | G4, G7 a G10, D1 |
+| H9 (G) | Importar M4A, MP3, MP4 e MOV pelas partes, com o mesmo teto de tempo da gravação: 12 h, depois da G13. O navegador corta o MP3 nas fronteiras de quadro e tira o áudio (AAC) de M4A, MP4 e MOV com o `mp4box`; do vídeo, só o áudio sai do aparelho. Entregue em três partes: a H9a (MP3, #225) e a H9b e a H9c (os outros formatos, #230); ver "A H5, a H7 e a H9 como foram entregues". | G9, G13 |
+| G13 (M) | Tira o teto de tempo da gravação em partes, que até ela segue em 600 s, para todos os níveis e sem teto mensal. Pelas decisões de 15/11, no lugar do aviso sem parar da G10, a cada hora cheia de gravação um aviso pede OK e fica ativo por 10 minutos; sem resposta, a gravação para sozinha e entrega o que gravou. Fora isso, só o Encerrar para a gravação. Fica um teto técnico de 12 h por reunião, no servidor, contra gasto. O envio único em base64 (`meetings.submitRecording`, que até a H9b ainda recebe WAV, OGG e WebM) continua em 600 s e 10 MB, numa constante própria e com os textos dele, até sair na G14. Vem logo depois da H4, em duas PRs, as duas na `main` desde 16/11: a **G13a** (#209) traz o aviso de hora e o teto de 12 h, ainda só no `/gravar?emPartes=1`; a **G13b** (#211) faz das partes o padrão para todas, com o `?emPartes=1` aceito e sem efeito e o `?envioUnico=1` como saída de suporte até a G14. A G13b traz também o "Descartar gravação", com confirmação, os avisos de parte recusada e de cópia no aparelho indisponível, o conserto do duplo clique em "Iniciar gravação", o painel de minutos com o limite de 12 h por reunião, o FAQ (`server/routers/faq.ts`) e os textos de tela que ainda falam em 10 minutos. A importação (H9), que agora vem depois, já nasce com o teto de 12 h. No lugar da bancada B, testes automatizados e um cartão de teste humano no Notion (ver "As duas bancadas de teste"). | G4, G7 a G10, D1 |
 
 **Onda 4: resumo e funções em volta.** H3 e H4 podem correr ao lado de G9 e G10.
 
@@ -410,12 +417,12 @@ Tamanho: P é pequena, M é média e G é grande.
 |---|---|---|
 | H3 (M, migração) | Nomes dos falantes. Entrou em 14/11 (#204), só para a dona. Pela decisão do Roberto de 16/11, a **H3b** (P, sem migração) leva os nomes ao link aberto ligado com a confirmação que fala deles; o link ligado antes segue com "Falante n" (ver os contratos). | D1, R1 (adiada em 12/11) |
 | H3d (M, migração) | Perfil de voz da dona (HN-24, aprovado pelo Roberto em 24/11): ela grava cerca de 30 s da própria voz no Perfil, com o consentimento próprio da Cris, e a amostra vai com cada parte ao Gemini para a voz dela sair com o nome dela (o rótulo F1 ligado à conta, como na H3c). Ver `server/CLAUDE.md` e `docs/termos/perfil-de-voz-rascunho.md`. | H3c, G6, G7 |
-| H4 (G, migração) | Resumo guardado, no formato que a cliente pediu (ações com caixa de marcar, foco do trabalho, tarefas por assunto, decisões, bloqueios e questões pendentes), no idioma da reunião, cada item pendente até a dona confirmar. Os modelos de resumo são Geral, Networking, Mentoria, Vendas e 1:1. A #171 já pôs na `main` uma primeira versão, gerada a pedido, sem modelos, sem guardar nada e só para a dona; a H4 parte dela. Dividida em 15/11: **H4a1** (#205), a base, com as tabelas, o prompt e a conferência de cada item; **H4a2** (#206), a fila que gera o resumo em segundo plano e as rotas para ler e decidir; **H4b** (#207), o player fixo no rodapé, um só para todas as abas; **H4c** (#208, aberta), o resumo na tela e no link aberto, gerado sozinho quando a reunião fica pronta, no lugar do resumo a pedido da #171; e **H4d**, os modelos de resumo, que esperam a Glenda. As três primeiras estão no ar desde 15/11. | H3, G7 |
+| H4 (G, migração) | Resumo guardado, no formato que a cliente pediu (ações com caixa de marcar, foco do trabalho, tarefas por assunto, decisões, bloqueios e questões pendentes), no idioma da reunião, cada item pendente até a dona confirmar. Os modelos de resumo são Geral, Networking, Mentoria, Vendas e 1:1. A #171 já pôs na `main` uma primeira versão, gerada a pedido, sem modelos, sem guardar nada e só para a dona; a H4 parte dela. Dividida em 15/11: **H4a1** (#205), a base, com as tabelas, o prompt e a conferência de cada item; **H4a2** (#206), a fila que gera o resumo em segundo plano e as rotas para ler e decidir; **H4b** (#207), o player fixo no rodapé, um só para todas as abas; **H4c** (#208), o resumo na tela e no link aberto, gerado sozinho quando a reunião fica pronta, no lugar do resumo a pedido da #171; e **H4d**, os modelos de resumo, que esperavam a Glenda. As três primeiras estão no ar desde 15/11, a H4c desde 16/11, e a H4d (modelos e "Refazer como…") entrou no Pacote 2 (#217), em 16/11. | H3, G7 |
 | H6 (M) | "Pergunte à reunião", só com o que foi dito e citando os tempos. Pelo plano, as perguntas e as respostas não ficam guardadas (ver o ponto sobre "o chat" nas decisões de 10/11). A #171 já pôs na `main` uma primeira versão, só para a dona e citando o trecho, ainda sem os tempos. Pelo plano de 15/11, lê até 400 mil caracteres da transcrição, cerca de 7 h, e recusa acima disso, com aviso. | H4 |
-| H5 (M) | Combinados confirmados viram "Próximas ações". Em 16/11, a **H5c** levou a ação aberta com prazo à agenda da dona (pedido da Glenda em 11/11, R-27): um evento às 9h do dia do prazo, com aviso na hora, na Google Agenda conectada (a conexão da H16b, sem variável nova) ou, sem ela, pelo link de criar evento e pelo `.ics`. Feita, sem prazo ou apagada, a ação sai da agenda (`server/acoes-na-google.ts`, `shared/acoes-na-agenda.ts`). | H4 |
+| H5 (M) | Combinados confirmados viram "Próximas ações". Entregue em três partes no Pacote 3 (#218, 16/11): a H5a, a H5b e a H5c (ver "A H5, a H7 e a H9 como foram entregues"). Em 16/11, a **H5c** levou a ação aberta com prazo à agenda da dona (pedido da Glenda em 11/11, R-27): um evento às 9h do dia do prazo, com aviso na hora, na Google Agenda conectada (a conexão da H16b, sem variável nova) ou, sem ela, pelo link de criar evento e pelo `.ics`. Feita, sem prazo ou apagada, a ação sai da agenda (`server/acoes-na-google.ts`, `shared/acoes-na-agenda.ts`). | H4 |
 | H8 (M) | Quem gravou exporta a reunião, com auditoria. Pelo plano de 15/11, só saem os itens confirmados do resumo. Em 16/11 o Roberto deixou só o **PDF** nesta entrega (TXT, Markdown, SRT e Word ficam de fora, e a `docx` não entra): o "Baixar PDF" do detalhe abre a impressão do aparelho sobre um documento próprio, com as fontes do sistema, para o árabe, o hindi, o chinês e o japonês saírem certos no celular. A leitura e a linha `MEETING_EXPORTED` vão na mesma transação, com teto de 30 a cada 10 min (ver as decisões de 16/11). | H4 |
 | H8c (M/G) | A dona baixa o áudio da reunião num arquivo só, em MP3 ou M4A (HN-60 no HiNoter). Pelo **servidor**: o ffmpeg na imagem do `Dockerfile` emenda as partes, na ordem e no tempo do player (silêncio no trecho que falta), em qualquer mistura de formatos (WebM/Opus, MP4/AAC, MP3 e os da importação em partes da H9b e da H9c: WAV, OGG, FLAC e AAC em ADTS), e converte enquanto o arquivo sai, sem guardar o resultado (`server/conversao-do-audio.ts`). O navegador ficou de fora: o iPhone teria de decodificar o WebM/Opus gravado no Android, o MP3 pediria um codificador em JavaScript, e 12 h de áudio não cabem na memória de um celular. Em dois passos: `meetings.baixarAudio` confere a dona, a gravação encerrada, o áudio guardado e o teto, lê as partes e grava `MEETING_AUDIO_DOWNLOADED` na mesma transação, e devolve uma ficha de uso único, de 2 minutos e só para a sessão da dona; a rota `GET /api/reunioes/baixar-audio/{ficha}` transmite o arquivo, sem URL nem chave do bucket no navegador. Teto de 10 áudios por hora por dona e 2 conversões por vez na instância; sem áudio guardado o botão some e o servidor recusa com `AUDIO_VENCIDO`, que a tela traduz. O link aberto não baixa áudio. | H8 |
-| H7 (M, migração) | Busca entre reuniões, etiquetas e "Onde foi". | H4 |
+| H7 (M, migração) | Busca entre reuniões, etiquetas e "Onde foi". Entregue como H7b e H7c, no Pacote 5a (#234, 21/11), e H7d, no Pacote 5b parte 1 (#235, 23/11); ver "A H5, a H7 e a H9 como foram entregues". | H4 |
 | H16 (M, migração) | Agendar a reunião na WRW, com título, data, hora e participantes, pô-la na Google Agenda por link de criação de evento ou por um arquivo .ics e mandar o convite por WhatsApp e por e-mail (o botão do Outlook saiu em 12/11). Em 15/11, o desenho detalhado entrou no plano aprovado pelo Roberto, em três PRs: **H16a**, a agenda na WRW (também com fuso, local ou link e lembrete), o .ics gerado no navegador, o link de criação de evento e o convite, aberto no app da própria dona; **H16b**, a dona conecta a própria conta Google por OAuth; e **H16c**, a WRW cria, atualiza e exclui o evento na Google Agenda, com convidados e lembrete, e o convite pela conta Google da dona fica desmarcado por padrão. A agenda por API, que em 10/11 ficava para depois, entrou na fila. A reunião agendada só ganha a gravação quando a dona toca em "Gravar agora", que abre o gravador e liga a reunião. O que falta do Roberto no Google Cloud está em "O que depende de quem". | G5, G9 e D1, pelo "Gravar agora" (a R1 ficou fora da fila de 15/11) |
 
 **Onda 5: depois, conforme a cliente.**
@@ -503,8 +510,75 @@ Tamanho: P é pequena, M é média e G é grande.
     o ADPCM no WAV: `precisaConverterParaOGemini`, em `server/fatias-de-reuniao.ts`), e
     recusa com `FORMATO` a que não converte. A leitura da gravação inteira das reuniões
     antigas fica, para o reprocesso e a junção (ver "Decisões tomadas", 25/11/2026).
-- **A8:** redirecionar o endereço `.onrender.com` do Render para o domínio próprio,
-  quando o Roberto confirmar o `FRONTEND_URL`, o www e o health check.
+- **A8:** redirecionar o endereço `.onrender.com` do Render para o domínio próprio. O
+  `FRONTEND_URL` de produção é `https://wrwglobal.org`, e o www redireciona para ele com
+  301 (conferido pelo Roberto no painel do Render em 21/11/2026, às 13:35). Falta o
+  health check. Em 28/11, a `main` ainda não redireciona o `.onrender.com`: ele só aparece
+  em comentários, e só o "Continuar com Google" recomeça no host do `FRONTEND_URL`
+  (`server/rotas-de-entrar-com-google.ts`). O "A8" do Pacote 6 (#247) é outro código, o
+  "Continuar com Google" do plano de conta, e não esta PR.
+
+## A H5, a H7 e a H9 como foram entregues
+
+Este é o desenho da DOC-2: as três foram divididas no plano de 15/11 e entregues em
+pacotes, numa PR e num merge só cada um, pela decisão do Roberto de 16/11. A fonte de
+cada fato é a descrição da PR citada.
+
+**H5, as próximas ações.** Entrou inteira no Pacote 3, "Agenda e próximas ações" (#218,
+16/11), em três partes:
+
+- **H5a:** confirmar uma ação ou uma tarefa no resumo cria uma próxima ação, na mesma
+  transação. "Desfazer a confirmação" pergunta antes e apaga a ação;
+- a lista fica em `/proximas-acoes`, com prazo, os selos "Atrasada" e "Vence hoje", a
+  "Nova ação" anotada à mão e o filtro "Todas". O Dashboard ganha um cartão com até 5
+  ações abertas, sem item novo no menu;
+- a ação mostra o nome dado à voz e sugere o contato da rede pelo nome, sem IA e sem
+  ligar sozinha. Excluir a reunião não apaga a ação, que fica sem o trecho;
+- **H5b:** o perfil do contato ganha a seção "Próximas ações", até 100, com marcar
+  feita, editar, apagar, tirar o vínculo e "Nova ação". Se a consulta do perfil falha, a
+  página mostra o erro, nunca uma lista vazia;
+- **H5c:** a ação aberta com prazo vira um evento às 9h do dia do prazo, como diz a linha
+  da H5 na Onda 4;
+- a tabela nova é `proximas_acoes`, com a coluna `google` da H5c. O lembrete do prazo no
+  sino veio no mesmo pacote, pela H15.
+
+**H7, organizar as reuniões.** Saiu em três partes e duas PRs (H7c e H7b na #234, H7d na #235); a antiga H7a, a posse do contato e do
+contexto, foi absorvida pela H7c (#234):
+
+- **H7c** (Pacote 5a, #234, 21/11): o painel "Detalhes" edita o título, as etiquetas, o
+  "Onde foi", o contato e o contexto (`meetings.atualizarDetalhes`). São até 10
+  etiquetas por reunião, de até 30 letras, e o "Onde foi" tem até 120 letras;
+- a posse do contato e do contexto passa a ser conferida no servidor: o id de outra conta
+  dá "não encontrado". A migração 0024 traz as colunas `etiquetas` e `onde_foi`;
+- **H7b** (#234): o "Buscar nas reuniões" filtra na hora pelo título, pelas etiquetas,
+  pelo "Onde foi", pelo contato e pelo contexto;
+- a partir de 3 letras (2 em chinês e japonês), `meetings.buscar` procura também na
+  transcrição e nos itens do resumo, com LIKE parametrizado e até 30 resultados;
+- o resultado abre a reunião no trecho (`?q`, no idioma original) ou no item (`?item`).
+  As buscas recentes ficam no aparelho, por conta, e o Sair as apaga;
+- **H7d** (Pacote 5b parte 1, #235, 23/11): pastas com nome, ícone e cor, até 50 por
+  dona, uma pasta por reunião, e as vistas Todas, Gravadas, Importadas, YouTube e Pastas;
+- o "Selecionar" marca várias reuniões para mover, juntar ou mandar para a lixeira;
+- a lixeira guarda a reunião por 30 dias, com "Restaurar". Lá, ela sai de toda consulta, e
+  o link aberto é desligado;
+- a migração 0025 traz `meeting_folders` e as colunas `folder_id` e `trashed_at`. Sobre
+  essas pastas, o Pacote 6 (#247) fez os espaços de equipe (R2).
+
+**H9, importar arquivos.** Saiu em três partes, pelo mesmo caminho da gravação em partes,
+até 12 h:
+
+- **H9a** (Pacote 4a, #225, 18/11): o MP3 sobe em partes de até 600 s ou 14 MB, cortado
+  nos quadros num Worker do próprio site, sem biblioteca e sem recodificar;
+- o arquivo que não se lê ou passa de 12 h é recusado antes de a reunião nascer. A tela
+  mostra "Enviando o arquivo: parte N de M", com "Cancelar envio";
+- **H9c** (Pacote 4b, #230, 21/11): do M4A, do MP4 e do MOV só a faixa AAC sai do
+  aparelho, em MP4 fragmentado, com o `mp4box` lendo só as caixas;
+- **H9b** (#230): o WAV, o OGG (Opus e Vorbis), o WebM, o MKV, o FLAC e o AAC em ADTS. O
+  corte reconhece o formato pelos bytes, e não pela extensão;
+- no mesmo pacote, cada parte passou a fechar na pausa da fala antes do teto, também no
+  MP3 da H9a (`client/src/lib/pausas-do-corte.ts`);
+- o formato que o corte reconhece mas não lê ia pelo envio único. Desde a G14, parte 2
+  (#262, 25/11), ele vai às partes como uma parte só (o recuo do corte).
 
 ## As duas bancadas de teste
 
@@ -611,12 +685,16 @@ mescla, só por `gh pr merge`).
 
 ## PRs abertas no caminho
 
+As duas que estavam no caminho já saíram:
+
 - **#134** (retenção de 24 h do áudio): aberta em 14/09, no horário de Brasília (no
-  GitHub, 15/09 às 02:50 UTC). Em 30/10, estava em conflito com a `main` e sem
-  aprovação. Ou traz a `main` e entra antes da G3, ou fecha e a retenção é refeita
-  depois da G7, já cobrindo as fatias.
-- **#149** (imagens e URL assinada): precisa de validação e merge antes da G5 e da R1,
-  porque mexe em `server/storage.ts` e no proxy de arquivos.
+  GitHub, 15/09 às 02:50 UTC). Foi fechada sem merge em 16/11 e substituída pela #214,
+  que guardava o áudio por 30 dias. Desde a #278 (26/11), o áudio fica até a dona
+  excluir a reunião;
+- **#149** (imagens e URL assinada): mesclada em 16/11.
+
+Em 28/11, as PRs abertas do plano são as do app das lojas (M1): a #180 (a casca Expo) e
+a #224 (as chaves de acesso no Android).
 
 ## O que depende de quem
 
@@ -627,8 +705,8 @@ mescla, só por `gh pr merge`).
     confirmar que a chave de desenvolvimento é do mesmo projeto, para saber que modelos
     a chave enxerga;
   - antes da Onda 2:
-    - o destino da #134, com o Nicolas, e a validação e o merge da #149 (ver "PRs
-      abertas no caminho");
+    - o destino da #134, com o Nicolas, e a validação e o merge da #149: resolvidos
+      em 16/11 (ver "PRs abertas no caminho");
     - pôr no Render `WEBAUTHN_RP_ID` e `WEBAUTHN_ORIGENS`, com os valores decididos em
       15/11 (ver os contratos das passkeys). Até lá, a A6 e a A7 ficam invisíveis em
       produção;
@@ -636,7 +714,7 @@ mescla, só por `gh pr merge`).
       reunião (H6), porque isso muda a H6 e o aviso de gravação (G4);
   - antes da Onda 3:
     - o faturamento da chave do Gemini, com alerta de orçamento, ainda sem resposta em
-      15/11. A H4c (#208, aberta) passa a gerar o resumo de toda reunião pronta, e a G13b
+      15/11. A H4c (#208, na `main` desde 16/11) passa a gerar o resumo de toda reunião pronta, e a G13b
       libera gravações de horas para todas. Sem faturamento, a cota grátis pode travar
       também a transcrição;
     - o plano do Render em vigor;
@@ -672,13 +750,13 @@ mescla, só por `gh pr merge`).
       marcando "trecho não recebido";
     - se M4A do iPhone, MP3 e MP4 ou MOV do Zoom, do Meet e do Teams cobrem o uso, e se
       WAV, WebM e OGG longos podem ficar para depois (o OGG é o formato dos áudios do
-      WhatsApp); até a H9b, esses formatos seguem no envio único de hoje, até 10 MB e
-      10 minutos;
+      WhatsApp); a H9b (#230) os trouxe para as partes, até 12 h, e a G14 tirou o envio
+      único (#235 e #262);
     - se o aviso de gravação aparece inteiro antes de cada gravação ou só na primeira
       vez de cada versão;
     - se os modelos de resumo (Geral, Networking, Mentoria, Vendas e 1:1) servem;
     - se basta o combinado aparecer em "Próximas ações" e no perfil do contato, ou se
-      ela quer um lembrete no sino;
+      ela quer um lembrete no sino. O lembrete do prazo no sino entrou com a H15 (#218);
     - se a IA pode sugerir os nomes de quem falou, para a dona confirmar, e se a dona
       pode ligar quem falou a um contato;
     - se a exportação fica liberada;

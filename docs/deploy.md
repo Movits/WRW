@@ -71,8 +71,10 @@ a aplicação fala MySQL pelo driver `mysql2`.
 5. **Variáveis**, na tabela da próxima seção. A `DATABASE_URL` é a mesma do
    passo 2.
 
-6. Depois do primeiro deploy, copiar o endereço `*.onrender.com` e voltar em
-   *Environment* para apontar `FRONTEND_URL` para ele.
+6. Depois do primeiro deploy, voltar em *Environment* e apontar `FRONTEND_URL` para o
+   endereço público do site. Em produção, ele é `https://wrwglobal.org`, e o www
+   redireciona para ele com 301 (painel do Render, conferido pelo Roberto em 21/11/2026,
+   às 13:35). O endereço `*.onrender.com` só serve enquanto não há domínio próprio.
 
 **Plano gratuito × pago:** no plano gratuito do Render, o serviço dorme depois de um
 tempo sem acesso, e a primeira visita seguinte demora de 30 a 60 segundos. O serviço
@@ -158,7 +160,7 @@ código conseguia assinar uma sessão válida.
 | Variável | Para quê | Valor |
 |---|---|---|
 | `NODE_ENV` | modo produção | `production` |
-| `FRONTEND_URL` | links de e-mail e redirects | o endereço público do site |
+| `FRONTEND_URL` | links de e-mail e redirects | o endereço público do site; em produção, `https://wrwglobal.org` (painel do Render, 21/11/2026, 13:35) |
 | `LLM_API_URL` | as chamadas de texto: matches, enriquecimento, extração, tradução | `https://generativelanguage.googleapis.com/v1beta/openai` |
 | `LLM_API_KEY` | a chave do endpoint acima | Google AI Studio |
 | `RESEND_API_KEY` | e-mail de recuperação de senha e o resumo por e-mail (H22, até 50 e-mails por conta a cada 24 h); no plano grátis da Resend (100 por dia para a plataforma inteira), o resumo pode esgotar a cota do "Esqueci a senha" | resend.com |
