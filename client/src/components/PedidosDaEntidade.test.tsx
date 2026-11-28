@@ -5,8 +5,9 @@ import { PedidosDaEntidade } from "./PedidosDaEntidade";
 
 /**
  * A fila de pedidos de contato da entidade (N2), com o tRPC dublado: quem pede,
- * o associado e a mensagem; as ações de cada estado; o aceite com o canal; o
- * convênio inativo sem botões; e a tela em árabe.
+ * o associado e a mensagem; as ações de cada estado; o aceite com o canal e o
+ * "sim" da empresa (quem disse sim e por qual meio, obrigatórios); o convênio
+ * inativo sem botões; e a tela em árabe.
  */
 const duble = vi.hoisted(() => ({
   pedidos: vi.fn(), decidir: vi.fn(),
@@ -27,7 +28,7 @@ vi.mock("@/lib/trpc", () => ({
 const consulta = (data: unknown) => ({ data, isLoading: false, error: null, refetch: vi.fn() });
 const pedido = (id: string, estado: string, extra: Record<string, unknown> = {}) => ({
   id, estado, canal: null, mensagem: null, criadoEm: Date.UTC(2026, 10, 20), expiraEm: Date.UTC(2026, 11, 20),
-  encaminhadoEm: null, decididoEm: null,
+  encaminhadoEm: null, decididoEm: null, autorizadoPor: null, autorizadoPorMeio: null,
   associado: { membroId: 1, codigo: "NW-AB12CD", nome: "Empresa Um" },
   solicitante: { nome: "Marta Membra", empresa: "Torrefação da Marta", ehEntidade: false },
   itens: [{ tem: "Café torrado", precisa: "Café para revenda" }],
@@ -63,8 +64,35 @@ describe("PedidosDaEntidade", () => {
     expect(duble.decidir).toHaveBeenLastCalledWith({ pedidoId: "p2", acao: "recusar", canal: undefined });
     fireEvent.click(within(comEmpresa).getByRole("button", { name: "A empresa aceitou" }));
     fireEvent.click(within(comEmpresa).getByRole("radio", { name: "E-mail" }));
-    fireEvent.click(within(comEmpresa).getByRole("button", { name: "Confirmar o aceite" }));
-    expect(duble.decidir).toHaveBeenLastCalledWith({ pedidoId: "p2", acao: "aceitar", canal: "email" });
+    // Sem quem disse sim e sem o meio, o aceite não sai.
+    const confirmar = within(comEmpresa).getByRole("button", { name: "Confirmar o aceite" });
+    expect(confirmar).toBeDisabled();
+    fireEvent.change(within(comEmpresa).getByLabelText("Quem na empresa disse sim"), { target: { value: "  Joana   Souza " } });
+    expect(confirmar).toBeDisabled();
+    fireEvent.change(within(comEmpresa).getByLabelText("Por qual meio"), { target: { value: "ficha_de_filiacao" } });
+    expect(confirmar).toBeEnabled();
+    fireEvent.click(confirmar);
+    expect(duble.decidir).toHaveBeenLastCalledWith({
+      pedidoId: "p2", acao: "aceitar", canal: "email", autorizadoPor: "Joana   Souza", autorizadoPorMeio: "ficha_de_filiacao",
+    });
+  });
+
+  it("o aceite explica disponível × contato liberado e oferece os cinco meios", () => {
+    render(<PedidosDaEntidade habilitado />);
+    const comEmpresa = screen.getAllByRole("listitem")[1];
+    fireEvent.click(within(comEmpresa).getByRole("button", { name: "A empresa aceitou" }));
+    expect(within(comEmpresa).getByText(/só saem com o sim da própria empresa/)).toBeInTheDocument();
+    const opcoes = within(within(comEmpresa).getByLabelText("Por qual meio")).getAllByRole("option").map(o => o.textContent);
+    expect(opcoes).toEqual(["Escolha o meio", "WhatsApp", "E-mail", "Telefone", "Ficha de filiação", "Outro"]);
+  });
+
+  it("no aceito, a entidade vê quem disse sim e por qual meio", () => {
+    duble.pedidos.mockReturnValue(consulta({
+      total: 1, abertos: 0, pagina: 0, porPagina: 30,
+      pedidos: [pedido("p3", "aceito", { canal: "telefone", decididoEm: Date.UTC(2026, 10, 25), autorizadoPor: "Joana Souza", autorizadoPorMeio: "whatsapp" })],
+    }));
+    render(<PedidosDaEntidade habilitado />);
+    expect(screen.getByText("Sim de Joana Souza · WhatsApp")).toBeInTheDocument();
   });
 
   it("o filtro 'Todos' pede a lista inteira", () => {

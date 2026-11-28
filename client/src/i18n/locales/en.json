@@ -4386,7 +4386,12 @@
       "ATIVACAO_NAO_ENCONTRADA": "This activation link is no longer valid. Ask the organization for a new one.",
       "ATIVACAO_EMAIL_JA_CADASTRADO": "This email already has an account. Use another email to activate this registration.",
       "ASSOCIADO_ATIVADO": "This company activated its own registration and decides for itself in its account. The organization's copy does not go back to the network.",
-      "BASE_ACIMA_DO_TETO": "For now, an organization's base holds up to 1,000 members. Talk to the team before importing more."
+      "BASE_ACIMA_DO_TETO": "For now, an organization's base holds up to 1,000 members. Talk to the team before importing more.",
+      "AVISO_AUSENTE": "Enter the date on which the organization notified its members.",
+      "AVISO_NO_FUTURO": "The notice date cannot be in the future.",
+      "AVISO_RECENTE": "The upload is only released 15 days after members are notified.",
+      "PROVA_DO_AVISO_AUSENTE": "Confirm that the organization has kept proof that the notice was sent.",
+      "AUTORIZACAO_AUSENTE": "Enter who at the company said yes and through which channel."
     },
     "membros": {
       "titulo": "Members",
@@ -4401,18 +4406,27 @@
       "proxima": "Next",
       "pagina": "Page {{atual}} of {{total}}",
       "naRede": "in the network",
-      "verContato": "Show contact"
+      "verContato": "Show contact",
+      "razaoSocialMei": "Legal name (MEI, only the organization sees it): {{razao}}"
     },
     "importar": {
       "titulo": "Import the spreadsheet",
       "explicacao": "Send the spreadsheet your organization already has (CSV or XLSX). It is read on this device: the file is not uploaded, only the rows. Each company gets a code (NW-...), and other accounts see only the code and what it has and needs, never the name or the CNPJ.",
-      "colunas": "Columns: CNPJ and name (required); main and secondary CNAE, state, phone, email, reference in the organization, what it has, what it needs (items separated by ;) and the date the company declared the need. CPF, password and date of birth are not accepted.",
+      "colunas": "Columns: company tax ID (CNPJ) and name (required; the name can come as legal name, trade name or name); MEI (yes or no), main and secondary CNAE, state, phone, email, reference at the organization, what it has, what it needs (items separated by ;) and the date the company stated the need. An MEI's legal name usually includes the CPF: it is stored encrypted and never shown, and the name displayed is the trade name or \"MEI · CNAE activity\". CPF, password and date-of-birth columns are not accepted.",
       "cnaeComoOferta": "The CNAE becomes what the company has, using the IBGE table (CNAE 2.3). It never becomes a need: a connection only happens when someone declares they need it.",
       "escolher": "Choose spreadsheet",
       "lida": "{{nome}}: {{n}} rows",
       "ensaio": "Check (dry run)",
       "aplicar": "Import",
       "ensaioPrimeiro": "Check first: the dry run shows what would come in, without saving anything. Importing is enabled after it.",
+      "aviso": {
+        "titulo": "Notice to members",
+        "porque": "The upload is only released 15 days after members are notified: they need to know beforehand that their data will enter the platform. The organization keeps the proof of sending.",
+        "data": "Date the organization notified its members",
+        "prova": "We have kept proof that the notice was sent",
+        "liberadaEm": "The upload is only released 15 days after members are notified: the import is released from {{data}}.",
+        "liberada": "Notice given 15 or more days ago: the import is released."
+      },
       "concluida": "Import finished.",
       "relatorioEnsaio": "Dry run: {{processadas}} of {{total}} rows · {{criados}} new · {{atualizados}} updated · {{recusados}} rejected · {{comAviso}} with warnings",
       "relatorioAplicar": "Import: {{processadas}} of {{total}} rows · {{criados}} new · {{atualizados}} updated · {{recusados}} rejected · {{comAviso}} with warnings",
@@ -4446,7 +4460,9 @@
         "DATA_INVALIDA": "invalid declaration date; today's date was used",
         "NECESSIDADE_SEM_DATA": "need without a date; today's date was used",
         "SEM_OFERTA_NEM_NECESSIDADE": "nothing it has or needs: the company comes in but does not connect yet",
-        "MEMBRO_ATIVADO_NAO_ALTERADO": "the company has already activated its account; the row does not change its profile"
+        "MEMBRO_ATIVADO_NAO_ALTERADO": "the company has already activated its account; the row does not change its profile",
+        "MEI_SEM_NOME_FANTASIA": "MEI without a trade name: shown as \"MEI · activity\"; the legal name is kept only encrypted",
+        "MEI_INVALIDO": "the MEI column says neither yes nor no; treated as no (a legal name ending in a CPF still counts as MEI)"
       }
     },
     "convite": {
@@ -4484,6 +4500,19 @@
       "recusar": "The company declined",
       "canal": "Channel the company chose",
       "confirmarAceite": "Confirm acceptance",
+      "simDaEmpresa": "Available means appearing in connections only as a member of the organization. Phone and email are only released with the company's own yes: record who said yes and through which channel. The requester does not see these two details.",
+      "autorizadoPor": "Who at the company said yes",
+      "autorizadoPorDica": "Person's name",
+      "meio": "Through which channel",
+      "meioEscolha": "Choose the channel",
+      "autorizacao": "Yes from {{nome}} · {{meio}}",
+      "meios": {
+        "whatsapp": "WhatsApp",
+        "email": "Email",
+        "telefone": "Phone",
+        "ficha_de_filiacao": "Membership form",
+        "outro": "Other"
+      },
       "voltar": "Back",
       "salvo": "Recorded.",
       "canais": {

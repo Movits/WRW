@@ -2544,6 +2544,11 @@ export const entidadeMembros = mysqlTable("entidade_membros", {
   cnaePrincipal:       varchar("cnae_principal", { length: 7 }),
   cnaesSecundarios:    jsonCompat("cnaes_secundarios").$type<string[]>(),
   referenciaDaEntidade: varchar("referencia_da_entidade", { length: 100 }),
+  // MEI (pedido da Cris de 26/11): a razão social do MEI costuma ser o nome da pessoa
+  // seguido do CPF. Ela fica só cifrada aqui e nunca aparece; o nome do contato
+  // (private_contacts.full_name) é o nome fantasia ou "MEI · <atividade da CNAE>".
+  ehMei:               boolean("eh_mei").default(false).notNull(),
+  razaoSocialCifrada:  text("razao_social_cifrada"),
   // A necessidade foi declarada à entidade (origem) nesta data; nunca inferida da CNAE.
   precisoOrigem:       varchar("preciso_origem", { length: 20 }),
   precisoDeclaradoEm:  bigint("preciso_declarado_em", { mode: "number" }),
@@ -2585,6 +2590,12 @@ export const importacoesDeEntidade = mysqlTable("importacoes_de_entidade", {
   comAviso:           int("com_aviso").default(0).notNull(),
   // Quantas linhas por código de recusa ou aviso; os números das linhas ficam na tela.
   porCodigo:          jsonCompat("por_codigo").$type<Record<string, number>>(),
+  // O aviso aos associados (pedido da Cris de 26/11): a entidade avisa que os dados vão
+  // entrar na plataforma e só carrega 15 dias depois. A data do aviso (meia-noite UTC do
+  // dia informado) e a declaração de que a entidade guardou a prova do envio; o aplicar
+  // é recusado sem as duas ou antes dos 15 dias (shared/entidades.ts, conferirAvisoDaCarga).
+  avisoAosAssociadosEm: bigint("aviso_aos_associados_em", { mode: "number" }),
+  provaDoAvisoGuardada: boolean("prova_do_aviso_guardada").default(false).notNull(),
   iniciadaEm:         bigint("iniciada_em", { mode: "number" }).notNull(),
   concluidaEm:        bigint("concluida_em", { mode: "number" }),
 }, (table) => ({
@@ -2629,6 +2640,10 @@ export const pedidosPelaEntidade = mysqlTable("pedidos_pela_entidade", {
   estado:        varchar("estado", { length: 16, enum: ["na_entidade", "encaminhado", "aceito", "recusado", "nao_encaminhado", "expirado"] }).default("na_entidade").notNull(),
   // O canal que a empresa escolheu (só no aceito), entre os que a entidade tem dela.
   canal:         varchar("canal", { length: 10, enum: ["telefone", "email", "ambos"] }),
+  // O "sim" da empresa (pedido da Cris de 26/11): quem na empresa autorizou liberar o
+  // contato e por qual meio, obrigatórios no aceito. Só a entidade vê; quem pediu, não.
+  autorizadoPor:     varchar("autorizado_por", { length: 120 }),
+  autorizadoPorMeio: varchar("autorizado_por_meio", { length: 20, enum: ["whatsapp", "email", "telefone", "ficha_de_filiacao", "outro"] }),
   expiraEm:      bigint("expira_em", { mode: "number" }).notNull(),
   encaminhadoEm: bigint("encaminhado_em", { mode: "number" }),
   decididoEm:    bigint("decidido_em", { mode: "number" }),

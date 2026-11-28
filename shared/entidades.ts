@@ -15,7 +15,12 @@
  *   necessidade. Atividade é oferta; necessidade é só a declarada;
  * - o "o que tem" e o "o que precisa" são texto livre da entidade: contato
  *   escrito no meio (e-mail, telefone) é mascarado, e o item que repete o
- *   nome da empresa sai, para o cruzamento não expor quem é a empresa.
+ *   nome da empresa sai, para o cruzamento não expor quem é a empresa;
+ * - MEI (pedido da Cris de 26/11): a razão social do MEI costuma ser o nome
+ *   da pessoa seguido do CPF. É MEI quem a coluna `mei` diz que é ou quem tem
+ *   a razão social terminada em 11 dígitos. O CPF colado na razão social NÃO
+ *   recusa a linha (ele não é o documento), mas a razão social do MEI só é
+ *   guardada cifrada e nunca aparece: o nome é o fantasia ou "MEI · <atividade>".
  */
 import { encontrarContatosEmTexto, mascararContatosEmTexto } from "./contato-em-texto";
 
@@ -52,7 +57,7 @@ export type EstadoDoMembro = (typeof ESTADOS_DO_MEMBRO)[number];
 
 /** Os campos canônicos que a tela manda ao servidor; nenhum outro passa. */
 export const CAMPOS_DA_PLANILHA = [
-  "documento", "nome", "cnae_principal", "cnaes_secundarios", "uf", "telefone", "email",
+  "documento", "nome", "razao_social", "nome_fantasia", "mei", "cnae_principal", "cnaes_secundarios", "uf", "telefone", "email",
   "referencia_da_entidade", "o_que_tem", "o_que_precisa", "data_da_declaracao",
 ] as const;
 export type CampoDaPlanilha = (typeof CAMPOS_DA_PLANILHA)[number];
@@ -64,7 +69,11 @@ export type LinhaBruta = Partial<Record<CampoDaPlanilha, string>>;
  */
 const SINONIMOS: Record<CampoDaPlanilha, string[]> = {
   documento: ["cnpj", "documento", "cnpj_da_empresa", "nuit", "numero_do_documento"],
-  nome: ["nome", "razao_social", "nome_da_empresa", "empresa", "nome_empresarial", "nome_fantasia"],
+  // `nome` é o da planilha antiga, de um nome só: vale como antes (o nome que aparece).
+  nome: ["nome", "nome_da_empresa", "empresa"],
+  razao_social: ["razao_social", "nome_empresarial", "razao"],
+  nome_fantasia: ["nome_fantasia", "fantasia", "nome_comercial", "marca"],
+  mei: ["mei", "e_mei", "eh_mei", "microempreendedor_individual", "optante_mei", "optante_pelo_mei"],
   cnae_principal: ["cnae", "cnae_principal", "atividade_principal", "cnae_fiscal"],
   cnaes_secundarios: ["cnaes_secundarios", "cnae_secundario", "cnae_secundaria", "cnaes_secundarias", "atividades_secundarias"],
   uf: ["uf", "estado", "provincia"],
@@ -106,8 +115,10 @@ export function mapearCabecalho(cabecalho: string[]): MapaDoCabecalho {
     if (!campo) { ignoradas.push(original); continue; }
     if (colunas[campo] === undefined) colunas[campo] = i;
   }
-  for (const obrigatoria of ["documento", "nome"] as const) {
-    if (colunas[obrigatoria] === undefined) return { ok: false, codigo: "FALTA_COLUNA", coluna: obrigatoria };
+  if (colunas.documento === undefined) return { ok: false, codigo: "FALTA_COLUNA", coluna: "documento" };
+  // O nome pode vir como nome, razão social ou nome fantasia: uma das três basta.
+  if (colunas.nome === undefined && colunas.razao_social === undefined && colunas.nome_fantasia === undefined) {
+    return { ok: false, codigo: "FALTA_COLUNA", coluna: "nome" };
   }
   return { ok: true, colunas, ignoradas };
 }
@@ -272,6 +283,43 @@ export function chaveDeTexto(valor: string): string {
   return valor.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+// ─── MEI ─────────────────────────────────────────────────────────────────────
+
+/** 11 dígitos no fim do texto (o CPF colado na razão social do MEI), com ou sem pontuação. */
+const CPF_NO_FIM = /(^|\D)(\d{3}\.?\d{3}\.?\d{3}-?\d{2})\s*$/;
+
+/** O texto termina num número com cara de CPF (11 dígitos, sem outro dígito colado antes). */
+export function terminaComCpf(texto: string): boolean {
+  return CPF_NO_FIM.test(texto);
+}
+
+/** O CPF do fim do texto, só os dígitos, ou null. */
+function cpfNoFim(texto: string): string | null {
+  return CPF_NO_FIM.exec(texto)?.[2]?.replace(/\D/g, "") ?? null;
+}
+
+/** O texto sem o CPF do fim (para o filtro do item que repete o nome). */
+function semCpfNoFim(texto: string): string {
+  return texto.replace(CPF_NO_FIM, "$1").replace(/[\s,.;:–—-]+$/, "").trim();
+}
+
+const SIM = ["sim", "s", "x", "true", "1", "yes", "y"];
+const NAO = ["nao", "n", "false", "0", "no"];
+
+/** A coluna `mei`: sim, não, ou null quando o valor não é nenhum dos dois. */
+export function lerSimOuNao(valor: string): boolean | null {
+  const chave = valor.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
+  if (SIM.includes(chave)) return true;
+  if (NAO.includes(chave)) return false;
+  return null;
+}
+
+/** O nome que aparece de um MEI sem nome fantasia: "MEI · <atividade da CNAE principal>", ou "MEI". */
+export function nomeDoMeiSemFantasia(descricaoDaCnae: string | null): string {
+  const descricao = (descricaoDaCnae ?? "").replace(/\s+/g, " ").trim();
+  return (descricao ? `MEI · ${descricao}` : "MEI").slice(0, 200);
+}
+
 // ─── Validação da linha ──────────────────────────────────────────────────────
 
 /** O que recusa a linha (nada dela é gravado). */
@@ -282,7 +330,7 @@ export const RECUSAS_DA_LINHA = [
 export const AVISOS_DA_LINHA = [
   "CNAE_INVALIDO", "CNAE_INEXISTENTE", "CNAE_FORA_DO_BRASIL", "UF_INVALIDA", "TELEFONE_INVALIDO", "EMAIL_INVALIDO", "CONTATO_NO_TEXTO",
   "ITEM_COM_NOME", "ITENS_DEMAIS", "DATA_INVALIDA", "NECESSIDADE_SEM_DATA", "SEM_OFERTA_NEM_NECESSIDADE",
-  "MEMBRO_ATIVADO_NAO_ALTERADO",
+  "MEMBRO_ATIVADO_NAO_ALTERADO", "MEI_SEM_NOME_FANTASIA", "MEI_INVALIDO",
 ] as const;
 export type RecusaDaLinha = (typeof RECUSAS_DA_LINHA)[number];
 export type AvisoDaLinha = (typeof AVISOS_DA_LINHA)[number];
@@ -314,7 +362,11 @@ export function passaDoTeto(base: number, novos: number): boolean {
 export type LinhaValida = {
   linha: number;
   documento: { pais: string; tipo: TipoDeDocumento; valor: string };
+  /** O nome que aparece (vai a private_contacts.full_name). Do MEI, nunca a razão social. */
   nome: string;
+  mei: boolean;
+  /** A razão social do MEI, só para ser guardada cifrada; null fora do MEI. Nunca aparece. */
+  razaoSocial: string | null;
   cnaePrincipal: string | null;
   cnaesSecundarios: string[];
   uf: string | null;
@@ -331,19 +383,22 @@ export type ResultadoDaLinha =
   | { ok: true; valida: LinhaValida; avisos: AvisoDaLinha[] }
   | { ok: false; recusa: RecusaDaLinha };
 
-function itensDoTexto(texto: string | undefined, nomeDaEmpresa: string, avisos: Set<AvisoDaLinha>): string[] {
+function itensDoTexto(texto: string | undefined, nomesDaEmpresa: string[], avisos: Set<AvisoDaLinha>, cpf: string | null = null): string[] {
   if (!texto) return [];
-  const nome = chaveDeTexto(nomeDaEmpresa);
+  const nomes = nomesDaEmpresa.map(chaveDeTexto).filter(n => n.length >= 4);
   const vistos = new Set<string>();
   const itens: string[] = [];
   for (const bruto of texto.split(/[;\n|]+/)) {
     let item = bruto.replace(/\s+/g, " ").trim();
     if (!item) continue;
+    // O CPF da razão social do MEI escrito num item: o item sai, como o que repete o nome
+    // (antes da máscara de contato, que esconderia os 11 dígitos como se fossem telefone).
+    if (cpf && item.replace(/\D/g, "").includes(cpf)) { avisos.add("ITEM_COM_NOME"); continue; }
     if (encontrarContatosEmTexto(item).length) {
       avisos.add("CONTATO_NO_TEXTO");
       item = mascararContatosEmTexto(item);
     }
-    if (nome.length >= 4 && chaveDeTexto(item).includes(nome)) { avisos.add("ITEM_COM_NOME"); continue; }
+    if (nomes.some(nome => chaveDeTexto(item).includes(nome))) { avisos.add("ITEM_COM_NOME"); continue; }
     item = item.slice(0, ITEM_MAX);
     const chave = chaveDeTexto(item);
     if (!chave || vistos.has(chave)) continue;
@@ -360,7 +415,7 @@ function itensDoTexto(texto: string | undefined, nomeDaEmpresa: string, avisos: 
  */
 export function validarLinha(
   bruta: LinhaBruta, numero: number, pais: string, agora = Date.now(),
-  opcoes: { cnaeExiste?: (codigo: string) => boolean } = {},
+  opcoes: { cnaeExiste?: (codigo: string) => boolean; descricaoDoCnae?: (codigo: string) => string | null } = {},
 ): ResultadoDaLinha {
   const tipo = DOCUMENTO_DO_PAIS[pais];
   const documento = normalizarDocumento(bruta.documento ?? "");
@@ -368,10 +423,24 @@ export function validarLinha(
   if (tipo === "cnpj" && /^\d{11}$/.test(documento)) return { ok: false, recusa: "DOCUMENTO_E_CPF" };
   const valido = tipo === "cnpj" ? cnpjValido(documento) : tipo === "nuit" ? nuitValido(documento) : false;
   if (!valido) return { ok: false, recusa: "DOCUMENTO_INVALIDO" };
-  const nome = (bruta.nome ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
-  if (!nome) return { ok: false, recusa: "NOME_AUSENTE" };
+  const limpar = (valor: string | undefined) => (valor ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const nomeEscrito = limpar(bruta.nome);
+  // A planilha antiga só tem `nome`: ele vale como antes (o nome que aparece), salvo
+  // quando termina num CPF, que é a cara da razão social do MEI.
+  const razao = limpar(bruta.razao_social) || (terminaComCpf(nomeEscrito) ? nomeEscrito : "");
+  const fantasiaEscrita = limpar(bruta.nome_fantasia) || (nomeEscrito !== razao ? nomeEscrito : "");
+  if (!razao && !fantasiaEscrita) return { ok: false, recusa: "NOME_AUSENTE" };
 
   const avisos = new Set<AvisoDaLinha>();
+  let meiDeclarado: boolean | null = null;
+  if (bruta.mei) {
+    meiDeclarado = lerSimOuNao(bruta.mei);
+    if (meiDeclarado === null) avisos.add("MEI_INVALIDO");
+  }
+  const mei = meiDeclarado === true || terminaComCpf(razao) || terminaComCpf(fantasiaEscrita);
+  // Nome com CPF no fim nunca aparece, nem como nome fantasia.
+  const fantasia = terminaComCpf(fantasiaEscrita) ? "" : fantasiaEscrita;
+  const cpfDaRazao = cpfNoFim(razao) ?? cpfNoFim(fantasiaEscrita);
   let cnaePrincipal: string | null = null;
   const cnaesSecundarios: string[] = [];
   if (bruta.cnae_principal || bruta.cnaes_secundarios) {
@@ -410,8 +479,18 @@ export function validarLinha(
     if (EMAIL.test(valor) && valor.length <= 254) email = valor; else avisos.add("EMAIL_INVALIDO");
   }
 
-  const tenho = itensDoTexto(bruta.o_que_tem, nome, avisos);
-  const preciso = itensDoTexto(bruta.o_que_precisa, nome, avisos);
+  let nome: string;
+  if (mei) {
+    if (fantasia) nome = fantasia;
+    else {
+      avisos.add("MEI_SEM_NOME_FANTASIA");
+      nome = nomeDoMeiSemFantasia(cnaePrincipal && opcoes.descricaoDoCnae ? opcoes.descricaoDoCnae(cnaePrincipal) : null);
+    }
+  } else nome = fantasia || razao;
+  // O item que repete o nome sai, inclusive o da razão social do MEI (sem o CPF) e o próprio CPF.
+  const nomesDaEmpresa = [fantasia, semCpfNoFim(razao), semCpfNoFim(fantasiaEscrita)].filter(Boolean);
+  const tenho = itensDoTexto(bruta.o_que_tem, nomesDaEmpresa, avisos, cpfDaRazao);
+  const preciso = itensDoTexto(bruta.o_que_precisa, nomesDaEmpresa, avisos, cpfDaRazao);
   let declaradoEm: number | null = null;
   if (preciso.length) {
     if (bruta.data_da_declaracao) {
@@ -431,7 +510,8 @@ export function validarLinha(
     ok: true,
     avisos: Array.from(avisos),
     valida: {
-      linha: numero, documento: { pais, tipo, valor: documento }, nome, cnaePrincipal, cnaesSecundarios, uf,
+      linha: numero, documento: { pais, tipo, valor: documento }, nome, mei, razaoSocial: mei ? (razao || fantasiaEscrita) : null,
+      cnaePrincipal, cnaesSecundarios, uf,
       telefone, email, referencia, tenho, preciso, declaradoEm,
     },
   };
@@ -467,6 +547,13 @@ export const ERROS_DA_ENTIDADE = {
   associadoAtivado: "ASSOCIADO_ATIVADO",
   // A base de uma entidade tem teto (ASSOCIADOS_MAX_POR_ENTIDADE, 50 mil desde a N4b).
   baseAcimaDoTeto: "BASE_ACIMA_DO_TETO",
+  // O aviso aos associados 15 dias antes da carga (conferirAvisoDaCarga).
+  avisoAusente: "AVISO_AUSENTE",
+  avisoNoFuturo: "AVISO_NO_FUTURO",
+  avisoRecente: "AVISO_RECENTE",
+  provaDoAvisoAusente: "PROVA_DO_AVISO_AUSENTE",
+  // O "sim" da empresa no aceite do pedido: quem autorizou e por qual meio.
+  autorizacaoAusente: "AUTORIZACAO_AUSENTE",
 } as const;
 export type CodigoDeErroDaEntidade = (typeof ERROS_DA_ENTIDADE)[keyof typeof ERROS_DA_ENTIDADE];
 const CODIGOS = new Set<string>(Object.values(ERROS_DA_ENTIDADE));
@@ -478,6 +565,68 @@ export function ehErroDaEntidade(mensagem: unknown): mensagem is CodigoDeErroDaE
 export function convenioVigente(convenio: { estado: string; fim: number | null }, agora = Date.now()): boolean {
   if (convenio.estado !== "ativo") return false;
   return convenio.fim === null || convenio.fim + 86_400_000 > agora;
+}
+
+// ─── O aviso aos associados antes da carga ────────────────────────────────────
+
+/**
+ * A entidade avisa os associados de que os dados vão entrar na plataforma e só
+ * carrega a base 15 dias ou mais depois do aviso, guardando ela mesma a prova
+ * do envio (pedido da Cris de 26/11, decisão do Roberto de 28/11). O ensaio é
+ * livre; o aplicar é recusado no servidor sem a data, sem a declaração da
+ * prova, com a data no futuro ou antes dos 15 dias.
+ */
+export const DIAS_ENTRE_O_AVISO_E_A_CARGA = 15;
+const DIA_MS = 86_400_000;
+
+/**
+ * O dia de hoje no horário de Brasília, como meia-noite UTC daquele dia (a mesma
+ * forma de `lerDiaDoAviso`). O fuso fixo é o mais a oeste dos convênios de hoje
+ * (Brasil e Moçambique): a carga nunca é liberada antes do dia 15 em Brasília.
+ */
+export function diaDeHoje(agora = Date.now()): number {
+  const [ano, mes, dia] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" })
+    .format(new Date(agora)).split("-").map(Number);
+  return Date.UTC(ano, mes - 1, dia);
+}
+
+/** A data do aviso como a tela manda (aaaa-mm-dd), em meia-noite UTC; null se não for uma data real. */
+export function lerDiaDoAviso(texto: string | null | undefined): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((texto ?? "").trim());
+  if (!m) return null;
+  const [ano, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const ms = Date.UTC(ano, mes - 1, dia);
+  const d = new Date(ms);
+  if (ano < 2000 || d.getUTCFullYear() !== ano || d.getUTCMonth() !== mes - 1 || d.getUTCDate() !== dia) return null;
+  return ms;
+}
+
+/** O primeiro dia em que a carga pode ser gravada (o próprio dia 15 já vale). */
+export function cargaLiberadaEm(diaDoAviso: number): number {
+  return diaDoAviso + DIAS_ENTRE_O_AVISO_E_A_CARGA * DIA_MS;
+}
+
+export type AvisoDaCarga =
+  | { ok: true; diaDoAviso: number; liberadaEm: number }
+  | { ok: false; codigo: "AVISO_AUSENTE" | "AVISO_NO_FUTURO" | "PROVA_DO_AVISO_AUSENTE" | "AVISO_RECENTE"; liberadaEm: number | null };
+
+/** O aplicar pode gravar? A tela usa para liberar o botão; o servidor, para recusar. */
+export function conferirAvisoDaCarga(
+  entrada: { avisoAosAssociadosEm?: string | null; provaDoAvisoGuardada?: boolean | null }, agora = Date.now(),
+): AvisoDaCarga {
+  const dia = lerDiaDoAviso(entrada.avisoAosAssociadosEm);
+  if (dia === null) return { ok: false, codigo: "AVISO_AUSENTE", liberadaEm: null };
+  const hoje = diaDeHoje(agora);
+  if (dia > hoje) return { ok: false, codigo: "AVISO_NO_FUTURO", liberadaEm: null };
+  const liberadaEm = cargaLiberadaEm(dia);
+  if (!entrada.provaDoAvisoGuardada) return { ok: false, codigo: "PROVA_DO_AVISO_AUSENTE", liberadaEm };
+  if (hoje < liberadaEm) return { ok: false, codigo: "AVISO_RECENTE", liberadaEm };
+  return { ok: true, diaDoAviso: dia, liberadaEm };
+}
+
+/** A data do aviso que o servidor guardou (meia-noite UTC), de volta à forma aaaa-mm-dd. */
+export function diaDoAvisoComoTexto(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
 }
 
 // ─── O convite da entidade ao app (N1) ────────────────────────────────────────

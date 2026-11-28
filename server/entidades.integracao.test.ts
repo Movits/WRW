@@ -15,6 +15,8 @@ const {
   privateContacts, users,
 } = await import("../drizzle/schema");
 const servico = await import("./entidades");
+const { decifrar } = await import("./entidades-cofre");
+const { diaDeHoje, diaDoAvisoComoTexto } = await import("../shared/entidades");
 const { lerRedeGlobalAnonima } = await import("./network-rede-global");
 const { excluirConta } = await import("./exclusao-de-conta");
 const { appRouter } = await import("./routers");
@@ -57,7 +59,7 @@ const rotaDe = (openId: string, extra: Record<string, unknown> = {}) => appRoute
 
 async function importar(openId: string, modo: "ensaio" | "aplicar", linhas: Array<Record<string, string>>, bloco = 2) {
   const rota = rotaDe(openId, { isEntidade: true });
-  const { importacaoId } = await rota.entidades.iniciarImportacao({ modo, arquivoSha256: "a".repeat(64), totalLinhas: linhas.length });
+  const { importacaoId } = await rota.entidades.iniciarImportacao({ modo, arquivoSha256: "a".repeat(64), totalLinhas: linhas.length, avisoAosAssociadosEm: "2026-01-02", provaDoAvisoGuardada: true });
   const problemas: Array<{ linha: number; codigo: string; primeira?: number }> = [];
   let novos = 0;
   for (let inicio = 0; inicio < linhas.length; inicio += bloco) {
@@ -292,6 +294,66 @@ describe.skipIf(!temBanco)("Base das associações (integração)", () => {
     const erro = await rota.network.create({ fullName: "Contato aberto", nivelVisibilidade: "publico" } as never).catch(e => e);
     expect(erro).toBeInstanceOf(TRPCError);
     expect(erro).toMatchObject({ code: "FORBIDDEN", message: "ENTIDADE_SO_PRIVADO" });
+  });
+
+  it("o aplicar sem o aviso de 15 dias, sem a prova ou com a data no futuro é recusado, sem gravar importação", async () => {
+    const rota = rotaDe(CONTA_B, { isEntidade: true });
+    const base = { modo: "aplicar" as const, arquivoSha256: "f".repeat(64), totalLinhas: 1 };
+    const hoje = diaDoAvisoComoTexto(diaDeHoje());
+    await expect(rota.entidades.iniciarImportacao(base)).rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: "AVISO_AUSENTE" });
+    await expect(rota.entidades.iniciarImportacao({ ...base, avisoAosAssociadosEm: "2026-01-02" }))
+      .rejects.toMatchObject({ message: "PROVA_DO_AVISO_AUSENTE" });
+    await expect(rota.entidades.iniciarImportacao({ ...base, avisoAosAssociadosEm: hoje, provaDoAvisoGuardada: true }))
+      .rejects.toMatchObject({ message: "AVISO_RECENTE" });
+    await expect(rota.entidades.iniciarImportacao({ ...base, avisoAosAssociadosEm: "2999-01-01", provaDoAvisoGuardada: true }))
+      .rejects.toMatchObject({ message: "AVISO_NO_FUTURO" });
+    const db = (await getDb())!;
+    expect(await db.select().from(importacoesDeEntidade)
+      .where(and(eq(importacoesDeEntidade.ownerId, CONTA_B), eq(importacoesDeEntidade.arquivoSha256, "f".repeat(64))))).toHaveLength(0);
+    // O ensaio continua livre, e a data e a prova ficam na importação aceita.
+    const ensaio = await rota.entidades.iniciarImportacao({ ...base, modo: "ensaio" });
+    expect(ensaio.importacaoId).toBeGreaterThan(0);
+    const { importacaoId } = await rota.entidades.iniciarImportacao({ ...base, arquivoSha256: "9".repeat(64), avisoAosAssociadosEm: "2026-01-02", provaDoAvisoGuardada: true });
+    const [gravada] = await db.select().from(importacoesDeEntidade).where(eq(importacoesDeEntidade.id, importacaoId));
+    expect(gravada).toMatchObject({ avisoAosAssociadosEm: Date.UTC(2026, 0, 2), provaDoAvisoGuardada: true });
+    await rota.entidades.concluirImportacao({ importacaoId });
+    await rota.entidades.concluirImportacao({ importacaoId: ensaio.importacaoId });
+  });
+
+  it("MEI: a razão social com CPF não recusa a linha, fica só cifrada e nunca vai ao nome do contato nem aos itens", async () => {
+    const CPF = "52998224725";
+    const { problemas } = await importar(CONTA_B, "aplicar", [
+      { documento: doc(501), razao_social: `MARIA DA SILVA ${CPF}`, cnae_principal: "1091-1/02", o_que_tem: `Bolos caseiros; Maria da Silva doces; CPF ${CPF}` },
+      { documento: doc(502), razao_social: "JOANA LIMA", nome_fantasia: "Doces da Jo", mei: "sim" },
+      { documento: doc(503), nome: "Padaria Antiga Ltda" },
+    ]);
+    expect(problemas.filter(p => ["DOCUMENTO_E_CPF", "NOME_AUSENTE"].includes(p.codigo))).toEqual([]);
+    const db = (await getDb())!;
+    const membros = await db.select({ nome: privateContacts.fullName, ehMei: entidadeMembros.ehMei, razao: entidadeMembros.razaoSocialCifrada, contactId: privateContacts.id })
+      .from(entidadeMembros).innerJoin(privateContacts, eq(privateContacts.id, entidadeMembros.contactId))
+      .where(eq(entidadeMembros.ownerId, CONTA_B));
+    const porNome = (prefixo: string) => membros.find(m => m.nome.startsWith(prefixo))!;
+    const semFantasia = porNome("MEI · ");
+    expect(semFantasia.ehMei).toBe(true);
+    expect(semFantasia.razao).not.toContain(CPF);
+    expect(decifrar(semFantasia.razao!)).toBe(`MARIA DA SILVA ${CPF}`);
+    expect(porNome("Doces da Jo")).toMatchObject({ ehMei: true });
+    expect(decifrar(porNome("Doces da Jo").razao!)).toBe("JOANA LIMA");
+    expect(porNome("Padaria Antiga Ltda")).toMatchObject({ ehMei: false, razao: null });
+    expect(JSON.stringify(membros.map(m => m.nome))).not.toMatch(/MARIA|JOANA|52998224725/);
+    const itens = await db.select({ label: contactAssets.tagLabel }).from(contactAssets)
+      .where(and(eq(contactAssets.ownerId, CONTA_B), eq(contactAssets.contactId, semFantasia.contactId)));
+    expect(itens.map(i => i.label)).toContain("Bolos caseiros");
+    expect(JSON.stringify(itens)).not.toMatch(/Maria da Silva|52998224725/);
+
+    // A própria entidade vê a razão social decifrada no painel; a outra entidade, não.
+    const daDona = await rotaDe(CONTA_B, { isEntidade: true }).entidades.membros({});
+    expect(daDona.membros.find(m => m.nome.startsWith("MEI · "))?.razaoSocialMei).toBe(`MARIA DA SILVA ${CPF}`);
+    expect(daDona.membros.find(m => m.nome === "Padaria Antiga Ltda")?.razaoSocialMei).toBeNull();
+    const daOutra = await rotaDe(CONTA_A, { isEntidade: true }).entidades.membros({});
+    expect(JSON.stringify(daOutra)).not.toMatch(/MARIA DA SILVA|JOANA LIMA|52998224725/);
+    // O cruzamento global também não lê.
+    expect(JSON.stringify(await lerRedeGlobalAnonima({ somenteDona: CONTA_B }))).not.toMatch(/MARIA DA SILVA|JOANA LIMA|52998224725/);
   });
 
   it("excluir a conta da entidade leva a entidade, os associados, as importações e os itens", async () => {

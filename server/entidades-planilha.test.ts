@@ -34,7 +34,8 @@ describe("documento", () => {
 describe("cabeçalho", () => {
   it("aceita os sinônimos, sem acento nem caixa, e ignora coluna desconhecida", () => {
     const mapa = mapearCabecalho(["Razão Social", "CNPJ", "CNAE Principal", "Observação", "O que precisa"]);
-    expect(mapa).toEqual({ ok: true, colunas: { nome: 0, documento: 1, cnae_principal: 2, o_que_precisa: 4 }, ignoradas: ["Observação"] });
+    // Desde o pedido da Cris (26/11), a razão social é coluna própria, não sinônimo de "nome" (MEI).
+    expect(mapa).toEqual({ ok: true, colunas: { razao_social: 0, documento: 1, cnae_principal: 2, o_que_precisa: 4 }, ignoradas: ["Observação"] });
   });
 
   it("coluna de senha, CPF ou nascimento recusa o arquivo inteiro", () => {

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
+import { diaDeHoje, diaDoAvisoComoTexto } from "@shared/entidades";
 import PainelDaEntidade from "./PainelDaEntidade";
 
 /**
@@ -10,7 +11,8 @@ import PainelDaEntidade from "./PainelDaEntidade";
  * depois); a coluna proibida que recusa o arquivo; o convite com o texto
  * pronto; o link de ativação de cada empresa (N3) e a planilha dos links que
  * faltam; e o convênio inativo, que para importação e convite. Em árabe, a
- * tela traduz e o documento fica da esquerda para a direita.
+ * tela traduz e o documento fica da esquerda para a direita. A importação só
+ * libera 15 dias depois do aviso aos associados, com a prova guardada.
  */
 const duble = vi.hoisted(() => ({
   minha: vi.fn(), membros: vi.fn(), convite: vi.fn(),
@@ -59,6 +61,16 @@ const MEMBROS = {
   ],
 };
 
+const DIA = 86_400_000;
+/** Preenche o aviso aos associados de `dias` atrás (negativo: no futuro) e, se pedido, a caixa da prova. */
+function preencherAviso(dias: number, prova = true) {
+  fireEvent.change(screen.getByLabelText("Data em que a entidade avisou os associados"), {
+    target: { value: diaDoAvisoComoTexto(diaDeHoje() - dias * DIA) },
+  });
+  const caixa = screen.getByLabelText("Guardamos a prova do envio do aviso") as HTMLInputElement;
+  if (caixa.checked !== prova) fireEvent.click(caixa);
+}
+
 function arquivo(nome: string, texto: string) {
   const f = new File([texto], nome, { type: "text/csv" });
   // O jsdom não tem File.arrayBuffer em todas as versões.
@@ -95,6 +107,15 @@ describe("PainelDaEntidade", () => {
     expect(duble.membros).toHaveBeenLastCalledWith({ busca: "dois", pagina: 0 });
   });
 
+  it("MEI: a razão social aparece à própria entidade, abaixo do nome do contato, que segue sem ela", () => {
+    duble.membros.mockReturnValue(consulta({
+      ...MEMBROS, membros: [{ ...MEMBROS.membros[0], nome: "MEI · Padaria", razaoSocialMei: "MARIA DA SILVA 52998224725" }, MEMBROS.membros[1]],
+    }));
+    render(<PainelDaEntidade />);
+    expect(screen.getByText("Razão social (MEI, só a entidade vê): MARIA DA SILVA 52998224725")).toBeInTheDocument();
+    expect(screen.getAllByText(/Razão social \(MEI/)).toHaveLength(1);
+  });
+
   it("o contato só aparece sob pedido, e só para quem tem contato guardado", () => {
     render(<PainelDaEntidade />);
     const botoes = screen.getAllByRole("button", { name: "Ver contato" });
@@ -114,9 +135,59 @@ describe("PainelDaEntidade", () => {
     await waitFor(() => expect(duble.concluir).toHaveBeenCalledWith({ importacaoId: 7 }));
     expect(duble.iniciar).toHaveBeenCalledWith(expect.objectContaining({ modo: "ensaio", totalLinhas: 1, arquivoSha256: expect.stringMatching(/^[0-9a-f]{64}$/) }));
     // A coluna desconhecida (a observação) não sai do aparelho.
-    expect(duble.bloco).toHaveBeenCalledWith({ importacaoId: 7, inicio: 0, linhas: [{ nome: "Empresa Um", documento: "11.222.333/0001-81", o_que_precisa: "Embalagens" }] });
+    // "Razão Social" é a coluna própria desde o pedido da Cris (26/11), não mais sinônimo de "nome".
+    expect(duble.bloco).toHaveBeenCalledWith({ importacaoId: 7, inicio: 0, linhas: [{ razao_social: "Empresa Um", documento: "11.222.333/0001-81", o_que_precisa: "Embalagens" }] });
+    expect(await screen.findByText(/Ensaio: 1 de 1 linhas · 1 novas/)).toBeInTheDocument();
+    // Depois do ensaio, a importação ainda espera o aviso aos associados.
+    expect(screen.getByRole("button", { name: "Importar" })).toBeDisabled();
+    preencherAviso(15);
     await waitFor(() => expect(screen.getByRole("button", { name: "Importar" })).toBeEnabled());
-    expect(screen.getByText(/Ensaio: 1 de 1 linhas · 1 novas/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Importar" }));
+    await waitFor(() => expect(duble.iniciar).toHaveBeenLastCalledWith(expect.objectContaining({
+      modo: "aplicar", avisoAosAssociadosEm: diaDoAvisoComoTexto(diaDeHoje() - 15 * DIA), provaDoAvisoGuardada: true,
+    })));
+  });
+
+  it("o aviso aos associados: antes dos 15 dias, sem a prova ou no futuro, a importação fica desligada e a tela diz por quê", async () => {
+    render(<PainelDaEntidade />);
+    const csv = "Nome;CNPJ\nEmpresa Um;11.222.333/0001-81\n";
+    fireEvent.change(document.getElementById("arquivo-da-entidade")!, { target: { files: [arquivo("base.csv", csv)] } });
+    await screen.findByText("base.csv: 1 linhas");
+    fireEvent.click(screen.getByRole("button", { name: "Conferir (ensaio)" }));
+    await screen.findByText(/Ensaio: 1 de 1 linhas/);
+    const importar = () => screen.getByRole("button", { name: "Importar" });
+    const situacao = () => screen.getByTestId("situacao-do-aviso");
+    expect(situacao()).toHaveTextContent("Informe a data em que a entidade avisou os associados.");
+    expect(screen.getByText(/A carga só é liberada 15 dias depois do aviso aos associados: eles precisam saber antes/)).toBeInTheDocument();
+
+    preencherAviso(14);
+    expect(importar()).toBeDisabled();
+    expect(situacao()).toHaveTextContent("A carga só é liberada 15 dias depois do aviso aos associados: a importação fica liberada a partir de");
+
+    preencherAviso(20, false);
+    expect(importar()).toBeDisabled();
+    expect(situacao()).toHaveTextContent("Confirme que a entidade guardou a prova do envio do aviso.");
+
+    preencherAviso(-1);
+    expect(importar()).toBeDisabled();
+    expect(situacao()).toHaveTextContent("A data do aviso não pode estar no futuro.");
+
+    preencherAviso(15);
+    expect(importar()).toBeEnabled();
+    expect(situacao()).toHaveTextContent("a importação está liberada");
+  });
+
+  it("a recusa do servidor pelo aviso (AVISO_RECENTE) aparece traduzida", async () => {
+    render(<PainelDaEntidade />);
+    const csv = "Nome;CNPJ\nEmpresa Um;11.222.333/0001-81\n";
+    fireEvent.change(document.getElementById("arquivo-da-entidade")!, { target: { files: [arquivo("base.csv", csv)] } });
+    await screen.findByText("base.csv: 1 linhas");
+    fireEvent.click(screen.getByRole("button", { name: "Conferir (ensaio)" }));
+    await screen.findByText(/Ensaio: 1 de 1 linhas/);
+    preencherAviso(30);
+    duble.iniciar.mockRejectedValueOnce({ message: "AVISO_RECENTE" });
+    fireEvent.click(screen.getByRole("button", { name: "Importar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("A carga só é liberada 15 dias depois do aviso aos associados.");
   });
 
   it("coluna de CPF recusa o arquivo, sem chamar o servidor", async () => {
@@ -231,6 +302,8 @@ describe("PainelDaEntidade", () => {
     fireEvent.change(document.getElementById("arquivo-da-entidade")!, { target: { files: [arquivo("base.csv", csv)] } });
     await screen.findByText("base.csv: 1 linhas");
     fireEvent.click(screen.getByRole("button", { name: "Conferir (ensaio)" }));
+    await screen.findByText(/Ensaio: 1 de 1 linhas/);
+    preencherAviso(16);
     await waitFor(() => expect(screen.getByRole("button", { name: "Importar" })).toBeEnabled());
     duble.iniciar.mockRejectedValueOnce({ message: "BASE_ACIMA_DO_TETO" });
     fireEvent.click(screen.getByRole("button", { name: "Importar" }));
@@ -247,6 +320,8 @@ describe("PainelDaEntidade", () => {
     await screen.findByText("base.csv: 1 linhas");
     fireEvent.click(screen.getByRole("button", { name: "Conferir (ensaio)" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("A base passaria de 50.000 associados: hoje são 49990, e esta planilha traz 11 novos.");
+    // Nem com o aviso em dia: o teto desliga sozinho.
+    preencherAviso(15);
     expect(screen.getByRole("button", { name: "Importar" })).toBeDisabled();
   });
 

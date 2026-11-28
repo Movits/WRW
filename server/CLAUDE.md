@@ -212,6 +212,25 @@ só com o convênio vigente; o cruzamento global tira as entidades sem convênio
 hash; ativar cria a conta com só o que a pessoa confirmou, marca o associado `ativado` e tira o
 contato da entidade da rede global, numa transação com a auditoria (seção 9a do desenho).
 
+**Os três ajustes jurídicos de 28/11 (pedidos da Cris; seção 13 do desenho):**
+- **Aviso de 15 dias:** o aplicar só grava com a data em que a entidade avisou os associados
+  e a declaração de que ela guardou a prova do envio, e 15 dias ou mais depois do aviso (dia de
+  Brasília; o dia 15 vale). Quem recusa é o servidor (`conferirAvisoDaCarga`, em
+  `iniciarImportacao` e de novo em cada bloco do aplicar); o ensaio é livre. Data e prova ficam
+  em `importacoes_de_entidade` e na auditoria.
+- **MEI:** é MEI quem a coluna `mei` diz ou quem tem a razão social terminada em 11 dígitos. O
+  CPF da razão social NÃO recusa a linha (a regra do CPF vale para o documento), mas a razão
+  social do MEI só vai cifrada a `entidade_membros.razao_social_cifrada`: o `full_name` é o
+  nome fantasia, "MEI · <atividade da CNAE>" ou "MEI". Ela sai decifrada SÓ à própria entidade,
+  na lista de associados (`listarMembros`, com a posse no WHERE e a contagem na auditoria
+  `ENTIDADE_MEMBROS_LISTADOS`; decisão do Roberto de 28/11). Nenhuma outra leitura seleciona
+  essa coluna: nem quem pediu contato, nem o cruzamento, nem o nome do contato. A planilha
+  antiga só com `nome` segue como antes.
+- **O "sim" da empresa:** "disponível" é aparecer como "membro da entidade X"; liberar telefone
+  ou e-mail exige o sim da própria empresa. No aceitar, quem disse sim e o meio são
+  obrigatórios (`AUTORIZACAO_AUSENTE`) e vão ao pedido e à auditoria; só a entidade os lê.
+  Leitura nova para quem pediu seleciona colunas explícitas, nunca `autorizado_por*`.
+
 **A CNAE como oferta (N4, `server/cnae.ts`):** a tabela da
 CNAE 2.3 do IBGE (`server/cnae/cnae-2-3.json`, com fonte e data) vira item de "o que tem" com
 `contact_assets.origem = 'cnae'`, sem categoria, sem a cláusula "exceto" e sem as subclasses

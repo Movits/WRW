@@ -7,14 +7,14 @@ import {
 import { exigirDb } from "./db";
 import { indexarContatos } from "./indice-de-cruzamento";
 import { slugifyMatchTag } from "./match-service";
-import { ORIGEM_CNAE, cnaeExiste, ofertasDasCnaes } from "./cnae";
+import { ORIGEM_CNAE, cnaeExiste, descricaoDoCnae, ofertasDasCnaes } from "./cnae";
 import { gerarCodigoAnonimo, ehColisaoDeChave } from "./network-codigo-anonimo";
 import {
   cifrar, decifrar, exigirChavesDaEntidade, gerarTokenDeConvite, hashDoConvite, hmacDoDocumento,
 } from "./entidades-cofre";
 import {
   ASSOCIADOS_MAX_POR_ENTIDADE, DOCUMENTO_DO_PAIS, ERROS_DA_ENTIDADE, ITENS_POR_LADO_MAX, LINHAS_POR_BLOCO, LINHAS_POR_ARQUIVO_MAX, MEMBROS_POR_PAGINA,
-  convenioVigente, formatarDocumento, normalizarDocumento, ordenarProblemas, validarLinha,
+  conferirAvisoDaCarga, convenioVigente, diaDoAvisoComoTexto, formatarDocumento, lerDiaDoAviso, normalizarDocumento, ordenarProblemas, validarLinha,
   type EstadoDoConvenio, type LinhaBruta, type LinhaValida, type ProblemaDaLinha, type TipoDeDocumento, type TipoDeEntidade,
 } from "../shared/entidades";
 
@@ -77,6 +77,12 @@ const escaparLike = (texto: string) => texto.replace(/[!%_]/g, c => `!${c}`);
  * (decisão de 22/11). A busca acha pelo código (NW-...), pelo documento
  * inteiro (pelo HMAC: o número nunca fica em claro no banco) ou por parte do
  * nome. Cada leitura com documento decifrado vai à auditoria.
+ *
+ * A razão social do MEI (o nome da pessoa e, muitas vezes, o CPF) sai decifrada
+ * SÓ aqui, para a própria entidade, que já tem o dado (decisão do Roberto de
+ * 28/11): a posse vai no WHERE (a entidade e a dona do contato), e a leitura
+ * conta quantas razões sociais saíram na auditoria. Nunca vai a quem pediu
+ * contato, ao cruzamento nem ao nome do contato.
  */
 export async function listarMembros(entidade: EntidadeDaConta, userId: number, opcoes: { busca?: string; pagina?: number }) {
   const db = await exigirDb();
@@ -105,6 +111,7 @@ export async function listarMembros(entidade: EntidadeDaConta, userId: number, o
     estado: entidadeMembros.estado, uf: privateContacts.state, cnaePrincipal: entidadeMembros.cnaePrincipal,
     disponivel: privateContacts.disponivelRedeGlobal, temContato: sql<number>`${entidadeMembros.contatoCifrado} IS NOT NULL`,
     ativacaoExpiraEm: entidadeMembros.ativacaoExpiraEm,
+    ehMei: entidadeMembros.ehMei, razaoSocialCifrada: entidadeMembros.razaoSocialCifrada,
   }).from(entidadeMembros)
     .innerJoin(privateContacts, eq(privateContacts.id, entidadeMembros.contactId))
     .where(onde)
@@ -117,11 +124,13 @@ export async function listarMembros(entidade: EntidadeDaConta, userId: number, o
     // O link de ativação (N3) que ainda vale: só a validade; o token sai uma vez, ao gerar.
     ativacaoValidaAte: l.estado === "importado" && l.ativacaoExpiraEm && Number(l.ativacaoExpiraEm) > Date.now() ? Number(l.ativacaoExpiraEm) : null,
     documento: l.documentoCifrado ? formatarDocumento(l.tipoDocumento as TipoDeDocumento, decifrar(l.documentoCifrado)) : null,
+    // Só do MEI, e só para a própria entidade (a razão social nunca vai a full_name).
+    razaoSocialMei: l.ehMei && l.razaoSocialCifrada ? decifrar(l.razaoSocialCifrada) : null,
   }));
   if (membros.length) {
     await db.insert(auditLogs).values({
       userId, action: "ENTIDADE_MEMBROS_LISTADOS", resource: "entidade", resourceId: String(entidade.id),
-      details: { pagina, quantos: membros.length, comBusca: Boolean(busca) }, riskLevel: "low",
+      details: { pagina, quantos: membros.length, comBusca: Boolean(busca), razoesSociaisMei: membros.filter(m => m.razaoSocialMei).length }, riskLevel: "low",
     });
   }
   return { total: Number(total), pagina, porPagina: MEMBROS_POR_PAGINA, membros };
@@ -150,27 +159,50 @@ export async function contatoDoMembro(entidade: EntidadeDaConta, userId: number,
 
 // ─── Importação em lote ──────────────────────────────────────────────────────
 
+/**
+ * Recusa o aplicar sem o aviso aos associados de 15 dias ou mais, sem a
+ * declaração de que a entidade guardou a prova do envio, ou com a data no
+ * futuro (conferirAvisoDaCarga). O ensaio não passa por aqui.
+ */
+function exigirAvisoDaCarga(aviso: { avisoAosAssociadosEm?: string | null; provaDoAvisoGuardada?: boolean | null }, agora: number) {
+  const conferido = conferirAvisoDaCarga(aviso, agora);
+  if (!conferido.ok) throw erro("PRECONDITION_FAILED", conferido.codigo);
+}
+
 export async function iniciarImportacao(
   entidade: EntidadeDaConta, userId: number,
-  entrada: { modo: "ensaio" | "aplicar"; arquivoSha256: string; totalLinhas: number },
+  entrada: {
+    modo: "ensaio" | "aplicar"; arquivoSha256: string; totalLinhas: number;
+    /** O dia em que a entidade avisou os associados (aaaa-mm-dd). Obrigatório no aplicar. */
+    avisoAosAssociadosEm?: string | null;
+    /** A entidade declara que guardou a prova do envio do aviso. Obrigatório no aplicar. */
+    provaDoAvisoGuardada?: boolean;
+  },
+  agora = Date.now(),
 ) {
-  exigirConvenio(entidade);
+  exigirConvenio(entidade, agora);
   exigirChavesDaEntidade();
   if (!DOCUMENTO_DO_PAIS[entidade.pais]) throw erro("PRECONDITION_FAILED", ERROS_DA_ENTIDADE.paisSemDocumento);
   const totalLinhas = Math.min(Math.max(0, Math.floor(entrada.totalLinhas)), LINHAS_POR_ARQUIVO_MAX);
   // O arquivo maior que o teto nem começa a gravar (o bloco confere de novo, contando a base).
   if (entrada.modo === "aplicar" && totalLinhas > ASSOCIADOS_MAX_POR_ENTIDADE) throw erro("PRECONDITION_FAILED", ERROS_DA_ENTIDADE.baseAcimaDoTeto);
+  if (entrada.modo === "aplicar") exigirAvisoDaCarga(entrada, agora);
+  // A data e a declaração ficam na importação (e na auditoria): é o registro de que a entidade declarou.
+  const avisoAosAssociadosEm = lerDiaDoAviso(entrada.avisoAosAssociadosEm);
+  const provaDoAvisoGuardada = Boolean(entrada.provaDoAvisoGuardada);
   const db = await exigirDb();
   return db.transaction(async tx => {
-    const agora = Date.now();
     const [resultado] = await tx.insert(importacoesDeEntidade).values({
       ownerId: entidade.ownerId, entidadeId: entidade.id, arquivoSha256: entrada.arquivoSha256, modo: entrada.modo,
-      totalLinhas, porCodigo: {}, iniciadaEm: agora,
+      totalLinhas, porCodigo: {}, iniciadaEm: agora, avisoAosAssociadosEm, provaDoAvisoGuardada,
     });
     const id = Number((resultado as unknown as { insertId: number }).insertId);
     await tx.insert(auditLogs).values({
       userId, action: "ENTIDADE_IMPORTACAO_INICIADA", resource: "entidade", resourceId: String(entidade.id),
-      details: { importacaoId: id, modo: entrada.modo, totalLinhas, arquivoSha256: entrada.arquivoSha256 },
+      details: {
+        importacaoId: id, modo: entrada.modo, totalLinhas, arquivoSha256: entrada.arquivoSha256,
+        avisoAosAssociadosEm: avisoAosAssociadosEm === null ? null : diaDoAvisoComoTexto(avisoAosAssociadosEm), provaDoAvisoGuardada,
+      },
       riskLevel: entrada.modo === "aplicar" ? "high" : "low",
     });
     return { importacaoId: id };
@@ -211,6 +243,13 @@ export async function processarBloco(
       throw erro("CONFLICT", ERROS_DA_ENTIDADE.blocoForaDeOrdem);
     }
     const aplicar = importacao.modo === "aplicar";
+    // A segunda trava do aviso: o aplicar só grava com a data e a prova guardadas na importação.
+    if (aplicar) {
+      exigirAvisoDaCarga({
+        avisoAosAssociadosEm: importacao.avisoAosAssociadosEm == null ? null : diaDoAvisoComoTexto(Number(importacao.avisoAosAssociadosEm)),
+        provaDoAvisoGuardada: importacao.provaDoAvisoGuardada,
+      }, agora);
+    }
     const problemas: ProblemaDaLinha[] = [];
     const linhasComAviso = new Set<number>();
     let recusados = 0;
@@ -223,7 +262,7 @@ export async function processarBloco(
     const validas: Array<LinhaValida & { hmac: string }> = [];
     entrada.linhas.forEach((bruta, i) => {
       const numero = entrada.inicio + i + 2;
-      const resultado = validarLinha(bruta, numero, entidade.pais, agora, { cnaeExiste });
+      const resultado = validarLinha(bruta, numero, entidade.pais, agora, { cnaeExiste, descricaoDoCnae });
       if (!resultado.ok) { recusados += 1; problemas.push({ linha: numero, codigo: resultado.recusa }); return; }
       for (const aviso of resultado.avisos) { problemas.push({ linha: numero, codigo: aviso }); linhasComAviso.add(numero); }
       const v = resultado.valida;
@@ -368,6 +407,9 @@ function colunasDoMembro(v: LinhaValida, loteId: number, agora: number) {
   return {
     paisDocumento: v.documento.pais, tipoDocumento: v.documento.tipo,
     documentoCifrado: cifrar(v.documento.valor),
+    // A razão social do MEI (nome da pessoa e CPF) só cifrada; nunca vai a full_name.
+    ehMei: v.mei,
+    razaoSocialCifrada: v.mei && v.razaoSocial ? cifrar(v.razaoSocial) : null,
     contatoCifrado: temContato ? cifrar(JSON.stringify({ telefone: v.telefone, email: v.email })) : null,
     cnaePrincipal: v.cnaePrincipal, cnaesSecundarios: v.cnaesSecundarios,
     referenciaDaEntidade: v.referencia,

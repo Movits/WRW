@@ -4386,7 +4386,12 @@
       "ATIVACAO_NAO_ENCONTRADA": "Ce lien d'activation n'est plus valable. Demandez-en un nouveau à l'organisation.",
       "ATIVACAO_EMAIL_JA_CADASTRADO": "Cet e-mail a déjà un compte. Utilisez un autre e-mail pour activer cette inscription.",
       "ASSOCIADO_ATIVADO": "Cette entreprise a activé sa propre inscription et décide elle-même depuis son compte. La copie de l'organisation ne revient pas dans le réseau.",
-      "BASE_ACIMA_DO_TETO": "Pour l'instant, la base d'une organisation est limitée à 1 000 membres. Parlez à l'équipe avant d'en importer davantage."
+      "BASE_ACIMA_DO_TETO": "Pour l'instant, la base d'une organisation est limitée à 1 000 membres. Parlez à l'équipe avant d'en importer davantage.",
+      "AVISO_AUSENTE": "Indiquez la date à laquelle l'organisation a prévenu ses membres.",
+      "AVISO_NO_FUTURO": "La date de l'avis ne peut pas être dans le futur.",
+      "AVISO_RECENTE": "Le chargement n'est autorisé que 15 jours après l'avis aux membres.",
+      "PROVA_DO_AVISO_AUSENTE": "Confirmez que l'organisation a conservé la preuve de l'envoi de l'avis.",
+      "AUTORIZACAO_AUSENTE": "Indiquez qui, dans l'entreprise, a dit oui et par quel moyen."
     },
     "membros": {
       "titulo": "Membres",
@@ -4401,18 +4406,27 @@
       "proxima": "Suivante",
       "pagina": "Page {{atual}} sur {{total}}",
       "naRede": "dans le réseau",
-      "verContato": "Voir le contact"
+      "verContato": "Voir le contact",
+      "razaoSocialMei": "Raison sociale (MEI, visible uniquement par l'organisation) : {{razao}}"
     },
     "importar": {
       "titulo": "Importer le tableur",
       "explicacao": "Envoyez le tableur que l'organisation possède déjà (CSV ou XLSX). Il est lu sur cet appareil : le fichier n'est pas envoyé, seulement les lignes. Chaque entreprise reçoit un code (NW-...), et les autres comptes ne voient que le code et ce qu'elle a et recherche, jamais le nom ni le CNPJ.",
-      "colunas": "Colonnes : CNPJ et nom (obligatoires) ; CNAE principal et secondaires, État, téléphone, e-mail, référence dans l'organisation, ce qu'elle a, ce dont elle a besoin (éléments séparés par ;) et la date à laquelle l'entreprise a déclaré le besoin. CPF, mot de passe et date de naissance ne sont pas acceptés.",
+      "colunas": "Colonnes : CNPJ et nom de l'entreprise (obligatoires ; le nom peut venir comme raison sociale, nom commercial ou nom) ; MEI (oui ou non), CNAE principal et secondaires, État, téléphone, e-mail, référence dans l'organisation, ce qu'elle a, ce dont elle a besoin (éléments séparés par ;) et la date à laquelle l'entreprise a déclaré le besoin. La raison sociale d'un MEI contient souvent le CPF : elle est conservée chiffrée et n'apparaît jamais, et le nom affiché est le nom commercial ou « MEI · activité de la CNAE ». Les colonnes CPF, mot de passe et date de naissance ne sont pas acceptées.",
       "cnaeComoOferta": "Le CNAE devient ce que l'entreprise a, d'après la table de l'IBGE (CNAE 2.3). Il ne devient jamais un besoin : la mise en relation n'a lieu que si quelqu'un déclare en avoir besoin.",
       "escolher": "Choisir le tableur",
       "lida": "{{nome}} : {{n}} lignes",
       "ensaio": "Vérifier (essai)",
       "aplicar": "Importer",
       "ensaioPrimeiro": "Vérifiez d'abord : l'essai montre ce qui entrerait, sans rien enregistrer. L'import est activé ensuite.",
+      "aviso": {
+        "titulo": "Avis aux membres",
+        "porque": "Le chargement n'est autorisé que 15 jours après l'avis aux membres : ils doivent savoir à l'avance que leurs données entreront sur la plateforme. La preuve de l'envoi reste chez l'organisation.",
+        "data": "Date à laquelle l'organisation a prévenu ses membres",
+        "prova": "Nous avons conservé la preuve de l'envoi de l'avis",
+        "liberadaEm": "Le chargement n'est autorisé que 15 jours après l'avis aux membres : l'import est autorisé à partir du {{data}}.",
+        "liberada": "Avis donné il y a 15 jours ou plus : l'import est autorisé."
+      },
       "concluida": "Import terminé.",
       "relatorioEnsaio": "Essai : {{processadas}} sur {{total}} lignes · {{criados}} nouvelles · {{atualizados}} mises à jour · {{recusados}} refusées · {{comAviso}} avec avertissement",
       "relatorioAplicar": "Import : {{processadas}} sur {{total}} lignes · {{criados}} nouvelles · {{atualizados}} mises à jour · {{recusados}} refusées · {{comAviso}} avec avertissement",
@@ -4446,7 +4460,9 @@
         "DATA_INVALIDA": "date de déclaration invalide ; la date du jour a été utilisée",
         "NECESSIDADE_SEM_DATA": "besoin sans date ; la date du jour a été utilisée",
         "SEM_OFERTA_NEM_NECESSIDADE": "rien de ce qu'elle a ou recherche : l'entreprise entre, mais ne se croise pas encore",
-        "MEMBRO_ATIVADO_NAO_ALTERADO": "l'entreprise a déjà activé son compte ; la ligne ne modifie pas son profil"
+        "MEMBRO_ATIVADO_NAO_ALTERADO": "l'entreprise a déjà activé son compte ; la ligne ne modifie pas son profil",
+        "MEI_SEM_NOME_FANTASIA": "MEI sans nom commercial : apparaît comme « MEI · activité » ; la raison sociale reste uniquement chiffrée",
+        "MEI_INVALIDO": "la colonne MEI ne dit ni oui ni non ; considéré comme non (une raison sociale terminée par un CPF compte toujours comme MEI)"
       }
     },
     "convite": {
@@ -4484,6 +4500,19 @@
       "recusar": "L'entreprise a refusé",
       "canal": "Canal choisi par l'entreprise",
       "confirmarAceite": "Confirmer l'acceptation",
+      "simDaEmpresa": "Disponible signifie apparaître dans les connexions uniquement comme membre de l'organisation. Le téléphone et l'e-mail ne sont communiqués qu'avec le oui de l'entreprise elle-même : indiquez qui a dit oui et par quel moyen. Le demandeur ne voit pas ces deux informations.",
+      "autorizadoPor": "Qui, dans l'entreprise, a dit oui",
+      "autorizadoPorDica": "Nom de la personne",
+      "meio": "Par quel moyen",
+      "meioEscolha": "Choisissez le moyen",
+      "autorizacao": "Oui de {{nome}} · {{meio}}",
+      "meios": {
+        "whatsapp": "WhatsApp",
+        "email": "E-mail",
+        "telefone": "Téléphone",
+        "ficha_de_filiacao": "Fiche d'adhésion",
+        "outro": "Autre"
+      },
       "voltar": "Retour",
       "salvo": "Enregistré.",
       "canais": {

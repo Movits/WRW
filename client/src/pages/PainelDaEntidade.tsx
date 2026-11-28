@@ -8,7 +8,7 @@ import { PedidosDaEntidade } from "@/components/PedidosDaEntidade";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 import { lerPlanilha, PlanilhaIlegivel, sha256DoArquivo } from "@/lib/ler-planilha";
 import {
-  ehErroDaEntidade, linhaDaPlanilha, linhasComProblema, mapearCabecalho, ordenarProblemas, passaDoTeto, planilhaDeLinks,
+  conferirAvisoDaCarga, diaDeHoje, diaDoAvisoComoTexto, ehErroDaEntidade, linhaDaPlanilha, linhasComProblema, mapearCabecalho, ordenarProblemas, passaDoTeto, planilhaDeLinks,
   ASSOCIADOS_MAX_POR_ENTIDADE, LINHAS_POR_BLOCO, PROBLEMAS_LISTADOS_MAX, ROTA_DA_ATIVACAO, ROTA_DO_CONVITE_DA_ENTIDADE,
   type LinhaBruta, type ProblemaDaLinha,
 } from "@shared/entidades";
@@ -22,6 +22,10 @@ import {
  *
  * A planilha é lida no aparelho (lib/ler-planilha.ts): só as linhas já
  * mapeadas vão ao servidor, 500 por chamada, e o servidor valida tudo de novo.
+ *
+ * A importação (o aplicar) só é liberada 15 dias depois do aviso aos associados,
+ * com a data do aviso e a declaração de que a entidade guardou a prova do envio
+ * (pedido da Cris de 26/11). A tela só adianta a conta: quem recusa é o servidor.
  */
 
 type Relatorio = {
@@ -145,7 +149,12 @@ function Membros({ nomeDaEntidade, ativacaoHabilitada }: { nomeDaEntidade: strin
   );
 }
 
-type Membro = { id: number; codigo: string | null; nome: string; documento: string | null; estado: string; uf: string | null; disponivel: boolean; temContato: boolean; ativacaoValidaAte?: number | null };
+type Membro = {
+  id: number; codigo: string | null; nome: string; documento: string | null; estado: string; uf: string | null; disponivel: boolean; temContato: boolean;
+  ativacaoValidaAte?: number | null;
+  /** A razão social do MEI, decifrada só para a própria entidade (nunca é o nome do contato). */
+  razaoSocialMei?: string | null;
+};
 
 /** O link da ativação (N3). */
 function linkDeAtivacao(token: string) {
@@ -177,7 +186,12 @@ function LinhaDoMembro({ membro, nomeDaEntidade, ativacaoHabilitada }: { membro:
   return (
     <li className="py-3 flex flex-col gap-1 md:flex-row md:flex-wrap md:items-center md:gap-4">
       <span className="font-mono text-xs text-[#efcba8] md:w-24 shrink-0">{membro.codigo}</span>
-      <span className="text-sm font-medium break-words md:flex-1 min-w-0 md:min-w-48">{membro.nome}</span>
+      <span className="text-sm font-medium break-words md:flex-1 min-w-0 md:min-w-48">
+        {membro.nome}
+        {membro.razaoSocialMei ? (
+          <span className="block text-xs font-normal text-white/50">{t("entidade.membros.razaoSocialMei", { razao: membro.razaoSocialMei })}</span>
+        ) : null}
+      </span>
       <span className="font-mono text-xs text-white/60 md:w-44 shrink-0" dir="ltr">{membro.documento}</span>
       <span className="text-xs text-white/50 md:w-28 shrink-0">
         {t(`entidade.estados.${membro.estado}`)}{membro.disponivel ? ` · ${t("entidade.membros.naRede")}` : ""}
@@ -235,6 +249,10 @@ function Importacao({ habilitada, base }: { habilitada: boolean; base: number })
   const [lendo, setLendo] = useState(false);
   const [relatorio, setRelatorio] = useState<Relatorio | null>(null);
   const [rodando, setRodando] = useState(false);
+  // O aviso aos associados: a data (aaaa-mm-dd, do campo de data) e a prova guardada.
+  const [avisoEm, setAvisoEm] = useState("");
+  const [provaGuardada, setProvaGuardada] = useState(false);
+  const aviso = conferirAvisoDaCarga({ avisoAosAssociadosEm: avisoEm, provaDoAvisoGuardada: provaGuardada });
   const iniciar = trpc.entidades.iniciarImportacao.useMutation();
   const bloco = trpc.entidades.importarBloco.useMutation();
   const concluir = trpc.entidades.concluirImportacao.useMutation();
@@ -266,7 +284,10 @@ function Importacao({ habilitada, base }: { habilitada: boolean; base: number })
     const atual: Relatorio = { modo, total: planilha.linhas.length, processadas: 0, criados: 0, atualizados: 0, recusados: 0, comAviso: 0, novos: 0, problemas: [], concluido: false };
     setRelatorio({ ...atual });
     try {
-      const { importacaoId } = await iniciar.mutateAsync({ modo, arquivoSha256: planilha.sha256, totalLinhas: planilha.linhas.length });
+      const { importacaoId } = await iniciar.mutateAsync({
+        modo, arquivoSha256: planilha.sha256, totalLinhas: planilha.linhas.length,
+        avisoAosAssociadosEm: avisoEm || null, provaDoAvisoGuardada: provaGuardada,
+      });
       for (let inicio = 0; inicio < planilha.linhas.length; inicio += LINHAS_POR_BLOCO) {
         const r = await bloco.mutateAsync({ importacaoId, inicio, linhas: planilha.linhas.slice(inicio, inicio + LINHAS_POR_BLOCO) });
         atual.processadas += r.processadas; atual.criados += r.criados; atual.atualizados += r.atualizados;
@@ -293,6 +314,8 @@ function Importacao({ habilitada, base }: { habilitada: boolean; base: number })
   // O ensaio já avisa que a base passaria do teto; o aplicar seria recusado no servidor.
   const acimaDoTeto = Boolean(relatorio?.modo === "ensaio" && relatorio.concluido && passaDoTeto(base, relatorio.novos));
   const progresso = relatorio && relatorio.total ? Math.round((relatorio.processadas / relatorio.total) * 100) : 0;
+  // A data guardada é a meia-noite UTC do dia: mostrada em UTC, para não voltar um dia.
+  const dataDoDia = (ms: number) => new Date(ms).toLocaleDateString(i18n.language, { timeZone: "UTC" });
   return (
     <section aria-labelledby="titulo-importar" className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 md:p-6 space-y-4">
       <h2 id="titulo-importar" className="text-lg font-semibold">{t("entidade.importar.titulo")}</h2>
@@ -317,12 +340,33 @@ function Importacao({ habilitada, base }: { habilitada: boolean; base: number })
               className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm disabled:opacity-40">
               <Search className="w-4 h-4" />{t("entidade.importar.ensaio")}
             </button>
-            <button type="button" disabled={rodando || acimaDoTeto || !(relatorio?.modo === "ensaio" && relatorio.concluido)} onClick={() => void rodar("aplicar")}
+            <button type="button" disabled={rodando || acimaDoTeto || !aviso.ok || !(relatorio?.modo === "ensaio" && relatorio.concluido)} onClick={() => void rodar("aplicar")}
               className="inline-flex items-center gap-2 rounded-xl bg-[#c98f70] text-black px-4 py-2 text-sm font-medium disabled:opacity-40">
               <Upload className="w-4 h-4" />{t("entidade.importar.aplicar")}
             </button>
           </div>
           <p className="text-xs text-white/45">{t("entidade.importar.ensaioPrimeiro")}</p>
+          <fieldset className="space-y-2 rounded-xl border border-white/10 p-3">
+            <legend className="px-1 text-sm text-white/80">{t("entidade.importar.aviso.titulo")}</legend>
+            <p className="text-xs text-white/55">{t("entidade.importar.aviso.porque")}</p>
+            <label className="flex flex-wrap items-center gap-2 text-sm">
+              <span>{t("entidade.importar.aviso.data")}</span>
+              <input type="date" value={avisoEm} max={diaDoAvisoComoTexto(diaDeHoje())} disabled={rodando}
+                onChange={e => setAvisoEm(e.target.value)}
+                className="rounded-lg bg-white/[0.04] border border-white/10 px-2 py-1 text-sm" />
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" checked={provaGuardada} disabled={rodando} onChange={e => setProvaGuardada(e.target.checked)} className="mt-1" />
+              <span>{t("entidade.importar.aviso.prova")}</span>
+            </label>
+            <p data-testid="situacao-do-aviso" className={`text-xs ${aviso.ok ? "text-emerald-200/80" : "text-amber-100/80"}`}>
+              {aviso.ok
+                ? t("entidade.importar.aviso.liberada")
+                : aviso.codigo === "AVISO_RECENTE" && aviso.liberadaEm !== null
+                  ? t("entidade.importar.aviso.liberadaEm", { data: dataDoDia(aviso.liberadaEm) })
+                  : t(`entidade.erros.${aviso.codigo}`)}
+            </p>
+          </fieldset>
         </div>
       )}
       {relatorio && (
