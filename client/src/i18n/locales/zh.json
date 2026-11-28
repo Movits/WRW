@@ -4386,7 +4386,12 @@
       "ATIVACAO_NAO_ENCONTRADA": "此激活链接已失效。请向机构索取新的链接。",
       "ATIVACAO_EMAIL_JA_CADASTRADO": "此邮箱已有账户。请使用其他邮箱激活此注册。",
       "ASSOCIADO_ATIVADO": "这家公司已自行激活注册，并在自己的账户中自行决定。机构的副本不会回到网络中。",
-      "BASE_ACIMA_DO_TETO": "目前，一个机构的会员库最多 1,000 个。导入更多之前，请先联系团队。"
+      "BASE_ACIMA_DO_TETO": "目前，一个机构的会员库最多 1,000 个。导入更多之前，请先联系团队。",
+      "AVISO_AUSENTE": "请填写机构通知会员的日期。",
+      "AVISO_NO_FUTURO": "通知日期不能是将来的日期。",
+      "AVISO_RECENTE": "通知会员 15 天后才允许上传。",
+      "PROVA_DO_AVISO_AUSENTE": "请确认机构已保存通知发送的证明。",
+      "AUTORIZACAO_AUSENTE": "请填写公司里是谁同意的，以及通过什么方式。"
     },
     "membros": {
       "titulo": "会员",
@@ -4401,18 +4406,27 @@
       "proxima": "下一页",
       "pagina": "第 {{atual}} 页，共 {{total}} 页",
       "naRede": "在网络中",
-      "verContato": "查看联系方式"
+      "verContato": "查看联系方式",
+      "razaoSocialMei": "法定名称（MEI，仅机构可见）：{{razao}}"
     },
     "importar": {
       "titulo": "导入表格",
       "explicacao": "上传机构现有的表格（CSV 或 XLSX）。表格在本设备上读取：文件不会上传，只发送各行数据。每家公司获得一个代码（NW-...），其他账户只能看到代码以及该公司拥有和需要的内容，永远看不到名称或 CNPJ。",
-      "colunas": "列：CNPJ 和名称（必填）；主要和次要 CNAE、州、电话、邮箱、机构内编号、拥有的内容、需要的内容（用 ; 分隔）以及公司声明需求的日期。不接受 CPF、密码和出生日期。",
+      "colunas": "列：公司的 CNPJ 和名称（必填；名称可以是法定名称、商号或名称）；MEI（是或否）、主要和次要 CNAE、州、电话、电子邮件、在机构中的编号、拥有什么、需要什么（各项用 ; 分隔）以及公司声明需求的日期。MEI 的法定名称通常包含 CPF：它以加密方式保存，从不显示，显示的名称是商号或“MEI · CNAE 活动”。不接受 CPF、密码和出生日期列。",
       "cnaeComoOferta": "CNAE 会按 IBGE 表（CNAE 2.3）成为公司“拥有的内容”，但绝不会成为需求：只有当有人声明需要时才会建立联系。",
       "escolher": "选择表格",
       "lida": "{{nome}}：{{n}} 行",
       "ensaio": "检查（试运行）",
       "aplicar": "导入",
       "ensaioPrimeiro": "请先检查：试运行显示将导入的内容，不保存任何数据。之后才能导入。",
+      "aviso": {
+        "titulo": "通知会员",
+        "porque": "通知会员 15 天后才允许上传：会员需要事先知道其数据将进入平台。发送证明由机构保存。",
+        "data": "机构通知会员的日期",
+        "prova": "我们已保存通知发送的证明",
+        "liberadaEm": "通知会员 15 天后才允许上传：导入将于 {{data}} 起开放。",
+        "liberada": "通知已满 15 天或以上：可以导入。"
+      },
       "concluida": "导入完成。",
       "relatorioEnsaio": "试运行：{{processadas}}/{{total}} 行 · 新增 {{criados}} · 更新 {{atualizados}} · 拒绝 {{recusados}} · 有提示 {{comAviso}}",
       "relatorioAplicar": "导入：{{processadas}}/{{total}} 行 · 新增 {{criados}} · 更新 {{atualizados}} · 拒绝 {{recusados}} · 有提示 {{comAviso}}",
@@ -4446,7 +4460,9 @@
         "DATA_INVALIDA": "声明日期无效；使用了今天的日期",
         "NECESSIDADE_SEM_DATA": "需求没有日期；使用了今天的日期",
         "SEM_OFERTA_NEM_NECESSIDADE": "既无拥有也无需要：公司已加入，但暂不匹配",
-        "MEMBRO_ATIVADO_NAO_ALTERADO": "该公司已激活账户；此行不会更改其资料"
+        "MEMBRO_ATIVADO_NAO_ALTERADO": "该公司已激活账户；此行不会更改其资料",
+        "MEI_SEM_NOME_FANTASIA": "没有商号的 MEI：显示为“MEI · 活动”；法定名称仅加密保存",
+        "MEI_INVALIDO": "MEI 列既不是“是”也不是“否”；按“否”处理（以 CPF 结尾的法定名称仍算 MEI）"
       }
     },
     "convite": {
@@ -4484,6 +4500,19 @@
       "recusar": "公司已拒绝",
       "canal": "公司选择的渠道",
       "confirmarAceite": "确认同意",
+      "simDaEmpresa": "“可用”是指在连接中只以机构会员的身份出现。电话和电子邮件只有在公司本身同意后才会提供：请记录是谁同意的以及通过什么方式。请求者看不到这两项信息。",
+      "autorizadoPor": "公司里同意的人",
+      "autorizadoPorDica": "此人的姓名",
+      "meio": "通过什么方式",
+      "meioEscolha": "选择方式",
+      "autorizacao": "{{nome}} 同意 · {{meio}}",
+      "meios": {
+        "whatsapp": "WhatsApp",
+        "email": "电子邮件",
+        "telefone": "电话",
+        "ficha_de_filiacao": "入会表",
+        "outro": "其他"
+      },
       "voltar": "返回",
       "salvo": "已记录。",
       "canais": {

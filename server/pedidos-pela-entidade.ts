@@ -18,8 +18,8 @@ import { mascararContatosEmTexto, ocultarContatosEmTexto } from "../shared/conta
 import { ERROS_DA_ENTIDADE, convenioVigente } from "../shared/entidades";
 import {
   ESTADOS_ABERTOS, MENSAGEM_DO_PEDIDO_MAX, PEDIDOS_POR_DIA_MAX, PEDIDOS_POR_PAGINA, PRAZO_DO_PEDIDO_MS,
-  camposDoCanal, estadoDeOrigem, estadoEfetivo, podePedirDeNovo, proximoEstado,
-  type AcaoDaEntidade, type CanalDoPedido, type EstadoDoPedido,
+  camposDoCanal, estadoDeOrigem, estadoEfetivo, nomeDeQuemAutorizou, podePedirDeNovo, proximoEstado,
+  type AcaoDaEntidade, type CanalDoPedido, type EstadoDoPedido, type MeioDaAutorizacao,
 } from "../shared/pedidos-pela-entidade";
 
 /**
@@ -36,7 +36,11 @@ import {
  *   `contatoDoMembro`) e, no "aceito", para QUEM PEDIU, com o canal que a
  *   empresa escolheu e a auditoria na mesma transação;
  * - a entidade vê o nome de quem pede (a tela avisa antes de pedir), nunca o
- *   contato dela.
+ *   contato dela;
+ * - quem na empresa disse sim e por qual meio (`autorizado_por`,
+ *   `autorizado_por_meio`) são da entidade: só `listarPedidosDaEntidade` os lê;
+ *   as leituras de quem pediu (`anotarConexoesComEntidade`, `contatoPeloPedido`)
+ *   não selecionam essas colunas.
  */
 
 type Db = Awaited<ReturnType<typeof exigirDb>>;
@@ -109,7 +113,12 @@ export async function anotarConexoesComEntidade<T extends ConexaoParaQuemPergunt
   const associados = await associadosDosContatos(db, Array.from(new Set(alheios.map(p => Number(p.contactId)))), agora);
   if (!associados.size) return lista;
 
-  const pedidos = await db.select().from(pedidosPelaEntidade)
+  // Só as colunas que quem pediu pode ver: nunca quem na empresa autorizou nem o meio.
+  const pedidos = await db.select({
+    id: pedidosPelaEntidade.id, conexaoId: pedidosPelaEntidade.conexaoId, membroId: pedidosPelaEntidade.membroId,
+    estado: pedidosPelaEntidade.estado, expiraEm: pedidosPelaEntidade.expiraEm, createdAt: pedidosPelaEntidade.createdAt,
+    decididoEm: pedidosPelaEntidade.decididoEm, canal: pedidosPelaEntidade.canal,
+  }).from(pedidosPelaEntidade)
     .where(and(eq(pedidosPelaEntidade.userId, quem.id), inArray(pedidosPelaEntidade.conexaoId, globais.map(c => c.id))));
 
   return lista.map(conexao => {
@@ -188,7 +197,8 @@ export async function pedirContatoPelaEntidade(quem: Solicitante, entrada: { con
         }
         id = existente.id;
         await tx.update(pedidosPelaEntidade).set({
-          estado: "na_entidade", mensagem, canal: null, expiraEm, encaminhadoEm: null, decididoEm: null, createdAt: agora, updatedAt: agora,
+          estado: "na_entidade", mensagem, canal: null, autorizadoPor: null, autorizadoPorMeio: null,
+          expiraEm, encaminhadoEm: null, decididoEm: null, createdAt: agora, updatedAt: agora,
         }).where(eq(pedidosPelaEntidade.id, id));
       } else {
         id = crypto.randomUUID();
@@ -283,6 +293,7 @@ export async function listarPedidosDaEntidade(entidade: EntidadeDaConta, userId:
     id: pedidosPelaEntidade.id, estado: pedidosPelaEntidade.estado, canal: pedidosPelaEntidade.canal,
     mensagem: pedidosPelaEntidade.mensagem, expiraEm: pedidosPelaEntidade.expiraEm, encaminhadoEm: pedidosPelaEntidade.encaminhadoEm,
     decididoEm: pedidosPelaEntidade.decididoEm, criadoEm: pedidosPelaEntidade.createdAt,
+    autorizadoPor: pedidosPelaEntidade.autorizadoPor, autorizadoPorMeio: pedidosPelaEntidade.autorizadoPorMeio,
     membroId: pedidosPelaEntidade.membroId, codigo: privateContacts.codigoAnonimo, associado: privateContacts.fullName,
     solicitanteNome: users.name, solicitanteEmpresa: userProfiles.company, solicitanteEntidade: solicitanteEntidade.nome,
     itens: conexoesRegistradas.itens,
@@ -308,6 +319,8 @@ export async function listarPedidosDaEntidade(entidade: EntidadeDaConta, userId:
       id: l.id, estado: l.estado, canal: l.canal ?? null, mensagem: l.mensagem ?? null,
       criadoEm: Number(l.criadoEm), expiraEm: Number(l.expiraEm),
       encaminhadoEm: l.encaminhadoEm == null ? null : Number(l.encaminhadoEm), decididoEm: l.decididoEm == null ? null : Number(l.decididoEm),
+      // O "sim" da empresa: só a entidade vê.
+      autorizadoPor: l.autorizadoPor ?? null, autorizadoPorMeio: l.autorizadoPorMeio ?? null,
       associado: { membroId: Number(l.membroId), codigo: l.codigo ?? null, nome: l.associado ?? null },
       solicitante: {
         nome: l.solicitanteEntidade ?? l.solicitanteNome ?? null,
@@ -324,18 +337,23 @@ export async function listarPedidosDaEntidade(entidade: EntidadeDaConta, userId:
  * A entidade registra o que houve com o pedido. Cada passo leva o estado
  * anterior e o prazo no WHERE: dois cliques, duas abas ou o prazo vencido no
  * meio dão CONFLICT, sem efeito. No "aceitar", o canal tem de existir no
- * contato que a entidade mandou na carga (conferido decifrando, sem devolver).
+ * contato que a entidade mandou na carga (conferido decifrando, sem devolver),
+ * e a entidade registra o "sim" da empresa: quem disse sim e por qual meio
+ * (obrigatórios; sem eles, AUTORIZACAO_AUSENTE).
  */
 export async function decidirPedido(
   entidade: EntidadeDaConta, userId: number,
-  entrada: { pedidoId: string; acao: AcaoDaEntidade; canal?: CanalDoPedido },
+  entrada: { pedidoId: string; acao: AcaoDaEntidade; canal?: CanalDoPedido; autorizadoPor?: string; autorizadoPorMeio?: MeioDaAutorizacao },
   agora = Date.now(),
 ) {
   if (!convenioVigente({ estado: entidade.convenioEstado, fim: entidade.convenioFim ?? null }, agora)) {
     throw erro("PRECONDITION_FAILED", ERROS_DA_ENTIDADE.convenioInativo);
   }
+  // Telefone ou e-mail escritos no nome saem: o campo é o nome da pessoa, não o contato dela.
+  const autorizadoPor = nomeDeQuemAutorizou(entrada.autorizadoPor == null ? null : ocultarContatosEmTexto(entrada.autorizadoPor));
   if (entrada.acao === "aceitar") {
     if (!entrada.canal) throw erro("BAD_REQUEST", ERROS_DA_ENTIDADE.canalIndisponivel);
+    if (!autorizadoPor || !entrada.autorizadoPorMeio) throw erro("BAD_REQUEST", ERROS_DA_ENTIDADE.autorizacaoAusente);
     exigirChavesDaEntidade();
   }
   const db = await exigirDb();
@@ -363,7 +381,7 @@ export async function decidirPedido(
 
     const marcas = entrada.acao === "encaminhar"
       ? { encaminhadoEm: agora, expiraEm: agora + PRAZO_DO_PEDIDO_MS }
-      : { decididoEm: agora, ...(entrada.acao === "aceitar" ? { canal: entrada.canal } : {}) };
+      : { decididoEm: agora, ...(entrada.acao === "aceitar" ? { canal: entrada.canal, autorizadoPor, autorizadoPorMeio: entrada.autorizadoPorMeio } : {}) };
     const [resultado] = await tx.update(pedidosPelaEntidade).set({ ...marcas, estado: destino, updatedAt: agora })
       .where(and(
         eq(pedidosPelaEntidade.id, entrada.pedidoId), eq(pedidosPelaEntidade.entidadeId, entidade.id),
@@ -372,7 +390,11 @@ export async function decidirPedido(
     if (!((resultado as { affectedRows?: number } | undefined)?.affectedRows)) throw erro("CONFLICT", ERROS_DA_ENTIDADE.pedidoJaDecidido);
     await tx.insert(auditLogs).values({
       userId, action: `ENTIDADE_PEDIDO_${entrada.acao.toUpperCase()}`, resource: "pedido_pela_entidade", resourceId: entrada.pedidoId,
-      details: { entidadeId: entidade.id, de: pedido.estado, para: destino, canal: entrada.acao === "aceitar" ? entrada.canal : null },
+      details: {
+        entidadeId: entidade.id, de: pedido.estado, para: destino, canal: entrada.acao === "aceitar" ? entrada.canal : null,
+        // O registro do "sim" da empresa (quem e por qual meio), junto da data da auditoria.
+        ...(entrada.acao === "aceitar" ? { autorizadoPor, autorizadoPorMeio: entrada.autorizadoPorMeio } : {}),
+      },
       riskLevel: entrada.acao === "aceitar" ? "medium" : "low",
     });
     return { estado: destino };

@@ -4386,7 +4386,12 @@
       "ATIVACAO_NAO_ENCONTRADA": "Este enlace de activación ya no es válido. Pide uno nuevo a la entidad.",
       "ATIVACAO_EMAIL_JA_CADASTRADO": "Este correo ya tiene cuenta. Usa otro correo para activar este registro.",
       "ASSOCIADO_ATIVADO": "Esta empresa activó su propio registro y decide por sí misma en su cuenta. La copia de la entidad no vuelve a la red.",
-      "BASE_ACIMA_DO_TETO": "Por ahora, la base de una entidad llega hasta 1.000 asociados. Hable con el equipo antes de importar más."
+      "BASE_ACIMA_DO_TETO": "Por ahora, la base de una entidad llega hasta 1.000 asociados. Hable con el equipo antes de importar más.",
+      "AVISO_AUSENTE": "Indique la fecha en que la entidad avisó a los asociados.",
+      "AVISO_NO_FUTURO": "La fecha del aviso no puede estar en el futuro.",
+      "AVISO_RECENTE": "La carga solo se libera 15 días después del aviso a los asociados.",
+      "PROVA_DO_AVISO_AUSENTE": "Confirme que la entidad guardó la prueba del envío del aviso.",
+      "AUTORIZACAO_AUSENTE": "Indique quién en la empresa dijo que sí y por qué medio."
     },
     "membros": {
       "titulo": "Asociados",
@@ -4401,18 +4406,27 @@
       "proxima": "Siguiente",
       "pagina": "Página {{atual}} de {{total}}",
       "naRede": "en la red",
-      "verContato": "Ver contacto"
+      "verContato": "Ver contacto",
+      "razaoSocialMei": "Razón social (MEI, solo la entidad la ve): {{razao}}"
     },
     "importar": {
       "titulo": "Importar la planilla",
       "explicacao": "Envíe la planilla que la entidad ya tiene (CSV o XLSX). Se lee en este dispositivo: el archivo no se sube, solo las filas. Cada empresa recibe un código (NW-...), y las otras cuentas ven solo el código y lo que tiene y necesita, nunca el nombre ni el CNPJ.",
-      "colunas": "Columnas: CNPJ y nombre (obligatorias); CNAE principal y secundarias, estado, teléfono, correo, referencia en la entidad, lo que tiene, lo que necesita (ítems separados por ;) y la fecha en que la empresa declaró la necesidad. CPF, contraseña y fecha de nacimiento no se aceptan.",
+      "colunas": "Columnas: CNPJ y nombre de la empresa (obligatorias; el nombre puede venir como razón social, nombre comercial o nombre); MEI (sí o no), CNAE principal y secundarias, estado, teléfono, correo, referencia en la entidad, lo que tiene, lo que necesita (ítems separados por ;) y la fecha en que la empresa declaró la necesidad. La razón social de un MEI suele llevar el CPF: se guarda cifrada y nunca aparece, y el nombre mostrado es el comercial o \"MEI · actividad de la CNAE\". Las columnas de CPF, contraseña y fecha de nacimiento no entran.",
       "cnaeComoOferta": "La CNAE pasa a ser lo que la empresa tiene, según la tabla del IBGE (CNAE 2.3). Nunca pasa a ser una necesidad: la conexión solo ocurre cuando alguien declara que lo necesita.",
       "escolher": "Elegir planilla",
       "lida": "{{nome}}: {{n}} filas",
       "ensaio": "Revisar (ensayo)",
       "aplicar": "Importar",
       "ensaioPrimeiro": "Revise primero: el ensayo muestra lo que entraría, sin guardar nada. La importación se habilita después.",
+      "aviso": {
+        "titulo": "Aviso a los asociados",
+        "porque": "La carga solo se libera 15 días después del aviso a los asociados: deben saber antes que sus datos entrarán en la plataforma. La prueba del envío queda con la entidad.",
+        "data": "Fecha en que la entidad avisó a los asociados",
+        "prova": "Guardamos la prueba del envío del aviso",
+        "liberadaEm": "La carga solo se libera 15 días después del aviso a los asociados: la importación queda liberada a partir del {{data}}.",
+        "liberada": "Aviso con 15 días o más: la importación está liberada."
+      },
       "concluida": "Importación terminada.",
       "relatorioEnsaio": "Ensayo: {{processadas}} de {{total}} filas · {{criados}} nuevas · {{atualizados}} actualizadas · {{recusados}} rechazadas · {{comAviso}} con aviso",
       "relatorioAplicar": "Importación: {{processadas}} de {{total}} filas · {{criados}} nuevas · {{atualizados}} actualizadas · {{recusados}} rechazadas · {{comAviso}} con aviso",
@@ -4446,7 +4460,9 @@
         "DATA_INVALIDA": "fecha de declaración inválida; se usó la fecha de hoy",
         "NECESSIDADE_SEM_DATA": "necesidad sin fecha; se usó la fecha de hoy",
         "SEM_OFERTA_NEM_NECESSIDADE": "sin lo que tiene ni lo que necesita: la empresa entra, pero aún no cruza",
-        "MEMBRO_ATIVADO_NAO_ALTERADO": "la empresa ya activó su cuenta; la fila no cambia su registro"
+        "MEMBRO_ATIVADO_NAO_ALTERADO": "la empresa ya activó su cuenta; la fila no cambia su registro",
+        "MEI_SEM_NOME_FANTASIA": "MEI sin nombre comercial: aparece como \"MEI · actividad\"; la razón social queda solo cifrada",
+        "MEI_INVALIDO": "la columna MEI no dice sí ni no; se tomó como no (la razón social con CPF al final sigue contando como MEI)"
       }
     },
     "convite": {
@@ -4484,6 +4500,19 @@
       "recusar": "La empresa rechazó",
       "canal": "Canal que eligió la empresa",
       "confirmarAceite": "Confirmar la aceptación",
+      "simDaEmpresa": "Disponible es aparecer en las conexiones solo como miembro de la entidad. El teléfono y el correo solo se liberan con el sí de la propia empresa: registre quién dijo que sí y por qué medio. Quien pidió no ve estos dos datos.",
+      "autorizadoPor": "Quién en la empresa dijo que sí",
+      "autorizadoPorDica": "Nombre de la persona",
+      "meio": "Por qué medio",
+      "meioEscolha": "Elija el medio",
+      "autorizacao": "Sí de {{nome}} · {{meio}}",
+      "meios": {
+        "whatsapp": "WhatsApp",
+        "email": "Correo",
+        "telefone": "Teléfono",
+        "ficha_de_filiacao": "Ficha de afiliación",
+        "outro": "Otro"
+      },
       "voltar": "Volver",
       "salvo": "Registrado.",
       "canais": {

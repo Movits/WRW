@@ -5,7 +5,10 @@ import { trpc } from "@/lib/trpc";
 import { ErroDeConsulta } from "@/components/ErroDeConsulta";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 import { ehErroDaEntidade } from "@shared/entidades";
-import { CANAIS_DO_PEDIDO, type AcaoDaEntidade, type CanalDoPedido } from "@shared/pedidos-pela-entidade";
+import {
+  AUTORIZADO_POR_MAX, CANAIS_DO_PEDIDO, MEIOS_DA_AUTORIZACAO, nomeDeQuemAutorizou,
+  type AcaoDaEntidade, type CanalDoPedido, type MeioDaAutorizacao,
+} from "@shared/pedidos-pela-entidade";
 
 /**
  * Os pedidos de contato que chegam à entidade (N2). Cada um traz quem pede
@@ -14,6 +17,11 @@ import { CANAIS_DO_PEDIDO, type AcaoDaEntidade, type CanalDoPedido } from "@shar
  * "levei à empresa", e depois "aceitou" (com o canal que a empresa escolheu,
  * entre os que a entidade mandou na planilha) ou "recusou"; ou "não
  * encaminhar". O servidor confere a ordem e o prazo.
+ *
+ * "Disponível" não é "contato liberado": o associado disponível aparece nas
+ * conexões só como membro da entidade; o telefone e o e-mail só saem com o
+ * "sim" da própria empresa, e no aceite a entidade registra quem disse sim e
+ * por qual meio (só ela vê esses dois dados; quem pediu, não).
  *
  * Textos marcados para a Cris revisar (docs/arquitetura/entidades.md, seção 10).
  */
@@ -24,6 +32,8 @@ export function PedidosDaEntidade({ habilitado }: { habilitado: boolean }) {
   const [pagina, setPagina] = useState(0);
   const [aceitando, setAceitando] = useState<string | null>(null);
   const [canal, setCanal] = useState<CanalDoPedido>("telefone");
+  const [autorizadoPor, setAutorizadoPor] = useState("");
+  const [meio, setMeio] = useState<MeioDaAutorizacao | "">("");
   const lista = trpc.entidades.pedidos.useQuery({ abertos: soAbertos, pagina }, { placeholderData: anterior => anterior });
   const traduz = (erro: unknown) => {
     const codigo = (erro as { message?: unknown })?.message;
@@ -34,6 +44,10 @@ export function PedidosDaEntidade({ habilitado }: { habilitado: boolean }) {
     onError: erro => { toast.error(traduz(erro)); void utils.entidades.pedidos.invalidate(); },
   });
   const agir = (pedidoId: string, acao: AcaoDaEntidade, comCanal?: CanalDoPedido) => decidir.mutate({ pedidoId, acao, canal: comCanal });
+  const aceitar = (pedidoId: string) => decidir.mutate({
+    pedidoId, acao: "aceitar", canal, autorizadoPor: autorizadoPor.trim(), autorizadoPorMeio: meio || undefined,
+  });
+  const podeConfirmar = Boolean(nomeDeQuemAutorizou(autorizadoPor)) && meio !== "";
   const data = (em: number) => new Date(em).toLocaleDateString(i18n.language, { dateStyle: "short" });
   const total = lista.data?.total ?? 0;
   const paginas = Math.max(1, Math.ceil(total / (lista.data?.porPagina ?? 30)));
@@ -85,6 +99,11 @@ export function PedidosDaEntidade({ habilitado }: { habilitado: boolean }) {
                 {aberto && <>{" · "}{t("entidade.pedidos.prazo", { data: data(pedido.expiraEm) })}</>}
                 {pedido.canal && <>{" · "}{t(`entidade.pedidos.canais.${pedido.canal}`)}</>}
               </p>
+              {pedido.autorizadoPor && pedido.autorizadoPorMeio && (
+                <p className="text-xs text-white/55 break-words">
+                  {t("entidade.pedidos.autorizacao", { nome: pedido.autorizadoPor, meio: t(`entidade.pedidos.meios.${pedido.autorizadoPorMeio}`) })}
+                </p>
+              )}
               {habilitado && pedido.estado === "na_entidade" && (
                 <div className="flex flex-wrap gap-2 pt-1">
                   <button type="button" disabled={decidir.isPending} onClick={() => agir(pedido.id, "encaminhar")}
@@ -105,8 +124,23 @@ export function PedidosDaEntidade({ habilitado }: { habilitado: boolean }) {
                         </label>
                       ))}
                     </div>
+                    <p className="text-xs text-white/55">{t("entidade.pedidos.simDaEmpresa")}</p>
+                    <label className="flex flex-col gap-1 text-xs">
+                      <span className="text-white/70">{t("entidade.pedidos.autorizadoPor")}</span>
+                      <input type="text" value={autorizadoPor} maxLength={AUTORIZADO_POR_MAX} onChange={e => setAutorizadoPor(e.target.value)}
+                        placeholder={t("entidade.pedidos.autorizadoPorDica")}
+                        className="rounded-lg bg-white/[0.04] border border-white/10 px-2 py-1.5 text-sm placeholder:text-white/35" />
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs">
+                      <span className="text-white/70">{t("entidade.pedidos.meio")}</span>
+                      <select value={meio} onChange={e => setMeio(e.target.value as MeioDaAutorizacao | "")}
+                        className="rounded-lg bg-[#151312] border border-white/10 px-2 py-1.5 text-sm">
+                        <option value="">{t("entidade.pedidos.meioEscolha")}</option>
+                        {MEIOS_DA_AUTORIZACAO.map(opcao => <option key={opcao} value={opcao}>{t(`entidade.pedidos.meios.${opcao}`)}</option>)}
+                      </select>
+                    </label>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" disabled={decidir.isPending} onClick={() => agir(pedido.id, "aceitar", canal)}
+                      <button type="button" disabled={decidir.isPending || !podeConfirmar} onClick={() => aceitar(pedido.id)}
                         className={`${botao} bg-[#c98f70] text-[#151312] hover:bg-[#efcba8]`}>{t("entidade.pedidos.confirmarAceite")}</button>
                       <button type="button" disabled={decidir.isPending} onClick={() => setAceitando(null)}
                         className={`${botao} border border-white/15 text-white/60 hover:bg-white/5`}>{t("entidade.pedidos.voltar")}</button>
@@ -114,7 +148,7 @@ export function PedidosDaEntidade({ habilitado }: { habilitado: boolean }) {
                   </fieldset>
                 ) : (
                   <div className="flex flex-wrap gap-2 pt-1">
-                    <button type="button" disabled={decidir.isPending} onClick={() => { setCanal("telefone"); setAceitando(pedido.id); }}
+                    <button type="button" disabled={decidir.isPending} onClick={() => { setCanal("telefone"); setAutorizadoPor(""); setMeio(""); setAceitando(pedido.id); }}
                       className={`${botao} bg-[#c98f70] text-[#151312] hover:bg-[#efcba8]`}>{t("entidade.pedidos.aceitar")}</button>
                     <button type="button" disabled={decidir.isPending} onClick={() => agir(pedido.id, "recusar")}
                       className={`${botao} border border-white/15 text-white/60 hover:bg-white/5`}>{t("entidade.pedidos.recusar")}</button>

@@ -165,8 +165,9 @@ A planilha é lida NO APARELHO da entidade (`client/src/lib/ler-planilha.ts`): C
 Windows-1252, separador `;`, `,` ou tab) ou XLSX (primeira aba; o leitor é do próprio app,
 sem biblioteca nova). O arquivo não sobe; vão as linhas já mapeadas e o SHA-256 dele.
 
-- **Colunas** (cabeçalho por sinônimos, sem acento nem caixa): obrigatórias `cnpj` e `nome`;
-  opcionais `cnae_principal`, `cnaes_secundarios`, `uf`, `telefone`, `email`,
+- **Colunas** (cabeçalho por sinônimos, sem acento nem caixa): obrigatórias `cnpj` e o nome,
+  que pode vir como `razao_social`, `nome_fantasia` ou `nome` (a planilha antiga, de um nome
+  só, segue valendo como antes); opcionais `mei` (sim ou não), `cnae_principal`, `cnaes_secundarios`, `uf`, `telefone`, `email`,
   `referencia_da_entidade`, `o_que_tem` e `o_que_precisa` (itens separados por `;`) e
   `data_da_declaracao`. Coluna desconhecida é ignorada e não sai do aparelho.
 - **Validação** (a mesma na tela e no servidor, `shared/entidades.ts`; o servidor não confia na
@@ -175,7 +176,8 @@ sem biblioteca nova). O arquivo não sobe; vão as linhas já mapeadas e o SHA-2
   telefone e e-mail inválidos, contato
   escrito no texto livre (mascarado), item que repete o nome da empresa (sai, para o
   cruzamento não identificá-la), mais de 20 itens por lado, data inválida, necessidade sem
-  data e linha sem oferta, necessidade nem CNAE ("não conecta").
+  data e linha sem oferta, necessidade nem CNAE ("não conecta"). A razão social de MEI com CPF
+  no fim não recusa a linha (seção 13).
 - **Repetidos:** no mesmo arquivo, a segunda linha é recusada com o número da primeira, mesmo
   em blocos diferentes. Na mesma entidade: `importado` é atualizado (V7), `ativado` não é
   tocado (aviso) e `removido` é recusado (lista de bloqueio só pelo HMAC, pendência e). Em
@@ -187,7 +189,8 @@ sem biblioteca nova). O arquivo não sobe; vão as linhas já mapeadas e o SHA-2
   associado só se lê com o contato vivo na rede da entidade. Desfazer a remoção ainda não
   tem caminho (pendência e).
 - **Ensaio e aplicar:** o ensaio relata tudo sem gravar contato; a importação só libera na tela
-  depois de um ensaio concluído do mesmo arquivo.
+  depois de um ensaio concluído do mesmo arquivo e, no servidor, só 15 dias depois do aviso
+  aos associados (seção 13).
 
 ## 8. O volume: 50 mil associados (N4b)
 
@@ -536,7 +539,7 @@ própria entidade) responde igual: NOT_FOUND `PEDIDO_INDISPONIVEL`.
 | Estado | Quem muda | Para |
 |---|---|---|
 | `na_entidade` | a entidade: "Levei à empresa" ou "Não encaminhar" | `encaminhado` (o prazo recomeça) ou `nao_encaminhado` |
-| `encaminhado` | a entidade: "A empresa aceitou" (com o canal) ou "recusou" | `aceito` ou `recusado` |
+| `encaminhado` | a entidade: "A empresa aceitou" (com o canal, quem na empresa disse sim e por qual meio) ou "recusou" | `aceito` ou `recusado` |
 | aberto e vencido | ninguém: vale como `expirado` (a leitura da entidade grava) | quem pediu pode pedir de novo |
 
 Cada passo é um UPDATE com o estado anterior e o prazo no WHERE, na transação que trava a
@@ -576,3 +579,72 @@ Decisões fechadas pelo caminho mais seguro, VETÁVEIS pelo Roberto:
 
 Textos para a Cris: `pedidoPelaEntidade.*` (o aviso a quem pede e o "membro da entidade X")
 e `entidade.pedidos.*`, nos 10 idiomas, de tradução nossa.
+
+## 13. Os três ajustes jurídicos de 28/11 (pedidos da Cris)
+
+Pedidos da Cris (advogada) de 26/11, decididos pelo Roberto em 28/11. Migração
+`0037_aviso-mei-e-sim-da-empresa`, só aditiva: seis colunas novas, todas nulas ou com
+padrão, nas três tabelas da base (nada muda nas linhas que já existem).
+
+**a) O aviso aos associados 15 dias antes da carga.** A entidade avisa os associados de que
+os dados vão entrar na plataforma e só carrega a base 15 dias ou mais depois do aviso,
+guardando ela mesma a prova do envio (a WRW não recebe a prova). Na tela da importação, a
+entidade informa a data em que avisou e marca "Guardamos a prova do envio do aviso"; a tela
+explica que a carga só é liberada 15 dias depois do aviso e diz a partir de quando.
+
+- O ensaio é livre. O aplicar é recusado NO SERVIDOR (`conferirAvisoDaCarga`, em
+  `shared/entidades.ts`) sem a data (`AVISO_AUSENTE`), com a data no futuro
+  (`AVISO_NO_FUTURO`), sem a caixa (`PROVA_DO_AVISO_AUSENTE`) ou antes dos 15 dias
+  (`AVISO_RECENTE`). O dia 15 já vale: aviso em 13/11, carga a partir de 28/11.
+- O "hoje" é o dia de Brasília (o fuso mais a oeste dos convênios de hoje): a carga nunca é
+  liberada antes do dia 15 no Brasil; em Moçambique pode liberar algumas horas depois.
+- Duas travas: `iniciarImportacao` recusa antes de criar a importação, e cada bloco do
+  aplicar confere de novo o que ficou gravado na importação.
+- O registro: `importacoes_de_entidade.aviso_aos_associados_em` (meia-noite UTC do dia
+  informado) e `prova_do_aviso_guardada`, e os dois na auditoria
+  `ENTIDADE_IMPORTACAO_INICIADA`. É a prova de que a entidade DECLAROU; a prova do envio
+  fica com ela.
+
+**b) MEI: a razão social cifrada e oculta.** A razão social do MEI costuma ser o nome da
+pessoa seguido do CPF ("MARIA DA SILVA 12345678900"), então ela não pode aparecer.
+
+- A planilha tem `razao_social`, `nome_fantasia` e `mei` (sim: "sim", "s", "x", "true",
+  "1"; não: "não", "nao", "n", "false", "0"; outro valor vale não, com o aviso
+  `MEI_INVALIDO`). A planilha antiga, só com `nome`, segue como antes: o `nome` é o nome
+  que aparece, salvo quando termina num CPF (aí ele é tratado como a razão social de MEI).
+- É MEI quem a coluna diz que é OU quem tem a razão social (ou o nome) terminada em 11
+  dígitos, com ou sem pontuação. A coluna dizendo "não" não desfaz o CPF no fim. A regra "o
+  número com cara de CPF recusa a linha" continua valendo para o DOCUMENTO; a razão social
+  com CPF não recusa a linha.
+- A razão social do MEI fica só cifrada (`entidade_membros.razao_social_cifrada`, o mesmo
+  cofre dos contatos) e com `eh_mei`. Só a PRÓPRIA entidade a vê decifrada, que já tem o
+  dado (decisão do Roberto de 28/11): na lista de associados do painel (`listarMembros`,
+  com a entidade e a dona do contato no WHERE), abaixo do nome, marcada "só a entidade vê";
+  a auditoria `ENTIDADE_MEMBROS_LISTADOS` conta quantas saíram (sem o texto). Outra
+  entidade, quem pediu contato e o cruzamento nunca a leem. O nome que aparece
+  (`private_contacts.full_name`, que é o que a entidade vê na lista, o que a ativação mostra
+  e o que quem pediu recebe no aceito) é o nome fantasia; sem ele, "MEI · <descrição da CNAE
+  principal>" pela tabela do IBGE (aviso `MEI_SEM_NOME_FANTASIA`); sem CNAE, "MEI". Nome
+  fantasia que termina em CPF também não aparece.
+- Fora do MEI, o nome é o fantasia se houver, senão a razão social (como já era quando a
+  planilha tinha uma coluna só).
+- O item que repete o nome da empresa sai, e agora vale também para a razão social do MEI
+  (sem o CPF) e para o item que traz o próprio CPF.
+
+**c) "Disponível" × "contato liberado", e cada "sim" registrado.** Disponível é o associado
+aparecer nos cruzamentos só como "membro da entidade X": o convênio já autoriza. Contato
+liberado é quem pediu ver o telefone ou o e-mail, e isso exige o "sim" da PRÓPRIA empresa.
+
+- No aceitar, além do canal, a entidade registra quem na empresa disse sim (nome da pessoa,
+  até 120 caracteres; telefone e e-mail escritos nele são escondidos) e por qual meio
+  (`whatsapp`, `email`, `telefone`, `ficha_de_filiacao` ou `outro`). Os dois são
+  obrigatórios: sem eles, BAD_REQUEST `AUTORIZACAO_AUSENTE`. A data é a `decidido_em`.
+- Ficam em `pedidos_pela_entidade.autorizado_por` e `autorizado_por_meio` e na auditoria
+  `ENTIDADE_PEDIDO_ACEITAR`. A entidade os vê no painel; quem pediu não: as leituras dele
+  (`anotarConexoesComEntidade` e `contatoPeloPedido`) nem selecionam as colunas. O pedido
+  que volta a `na_entidade` (depois de vencido) limpa os dois.
+
+Textos novos para a Cris revisar: `entidade.importar.aviso.*`, `entidade.importar.colunas`,
+`entidade.importar.codigos.MEI_*`, `entidade.erros.AVISO_*`, `PROVA_DO_AVISO_AUSENTE`,
+`AUTORIZACAO_AUSENTE` e `entidade.pedidos.simDaEmpresa`, `autorizadoPor`, `meio`,
+`meios.*`, `autorizacao`, nos 10 idiomas (tradução nossa).

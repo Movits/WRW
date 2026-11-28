@@ -48,7 +48,7 @@ const rotaDe = (openId: string, extra: Record<string, unknown> = {}) => appRoute
 
 async function importar(linhas: Array<Record<string, string>>) {
   const rota = rotaDe(CONTA, { isEntidade: true });
-  const { importacaoId } = await rota.entidades.iniciarImportacao({ modo: "aplicar", arquivoSha256: "c".repeat(64), totalLinhas: linhas.length });
+  const { importacaoId } = await rota.entidades.iniciarImportacao({ modo: "aplicar", arquivoSha256: "c".repeat(64), totalLinhas: linhas.length, avisoAosAssociadosEm: "2026-01-02", provaDoAvisoGuardada: true });
   const r = await rota.entidades.importarBloco({ importacaoId, inicio: 0, linhas });
   await rota.entidades.concluirImportacao({ importacaoId });
   return r;

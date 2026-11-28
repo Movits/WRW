@@ -61,7 +61,7 @@ const publico = () => appRouter.createCaller({
 
 async function importar(openId: string, linhas: Array<Record<string, string>>) {
   const rota = rotaDe(openId, { isEntidade: true });
-  const { importacaoId } = await rota.entidades.iniciarImportacao({ modo: "aplicar", arquivoSha256: "b".repeat(64), totalLinhas: linhas.length });
+  const { importacaoId } = await rota.entidades.iniciarImportacao({ modo: "aplicar", arquivoSha256: "b".repeat(64), totalLinhas: linhas.length, avisoAosAssociadosEm: "2026-01-02", provaDoAvisoGuardada: true });
   await rota.entidades.importarBloco({ importacaoId, inicio: 0, linhas });
   await rota.entidades.concluirImportacao({ importacaoId });
 }

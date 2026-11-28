@@ -55,7 +55,7 @@ const daEntidade = () => rotaDe(ENTIDADE, { isEntidade: true });
 
 async function importar(modo: "ensaio" | "aplicar", linhas: Array<Record<string, string>>) {
   const rota = daEntidade();
-  const { importacaoId } = await rota.entidades.iniciarImportacao({ modo, arquivoSha256: "d".repeat(64), totalLinhas: linhas.length });
+  const { importacaoId } = await rota.entidades.iniciarImportacao({ modo, arquivoSha256: "d".repeat(64), totalLinhas: linhas.length, avisoAosAssociadosEm: "2026-01-02", provaDoAvisoGuardada: true });
   const r = await rota.entidades.importarBloco({ importacaoId, inicio: 0, linhas });
   await rota.entidades.concluirImportacao({ importacaoId });
   return r;
@@ -164,7 +164,7 @@ describe.skipIf(!temBanco)("Base das associações: achados da revisão (integra
     // Desde a N4b o teto da base (50 mil) é o mesmo do arquivo: um arquivo só não passa dele (a entrada recusa
     // antes); o que passa do teto é a base que já tem associados, recusada no bloco, abaixo.
     expect(ASSOCIADOS_MAX_POR_ENTIDADE).toBe(LINHAS_POR_ARQUIVO_MAX);
-    await expect(rota.entidades.iniciarImportacao({ modo: "aplicar", arquivoSha256: "e".repeat(64), totalLinhas: ASSOCIADOS_MAX_POR_ENTIDADE + 1 }))
+    await expect(rota.entidades.iniciarImportacao({ modo: "aplicar", arquivoSha256: "e".repeat(64), totalLinhas: ASSOCIADOS_MAX_POR_ENTIDADE + 1, avisoAosAssociadosEm: "2026-01-02", provaDoAvisoGuardada: true }))
       .rejects.toMatchObject({ code: "BAD_REQUEST" });
     const ensaio = await rota.entidades.iniciarImportacao({ modo: "ensaio", arquivoSha256: "e".repeat(64), totalLinhas: ASSOCIADOS_MAX_POR_ENTIDADE });
     expect(ensaio.importacaoId).toBeGreaterThan(0);

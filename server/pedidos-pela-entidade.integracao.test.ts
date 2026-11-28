@@ -99,7 +99,7 @@ describe.skipIf(!temBanco)("Pedido de contato pela entidade (integração)", () 
       { documento: doc(1), nome: "Empresa Um", o_que_tem: "Café torrado", telefone: TELEFONE, email: EMAIL_DA_EMPRESA },
       { documento: doc(2), nome: "Empresa Dois", o_que_tem: "Frete rodoviário" },
     ];
-    const { importacaoId } = await rota.entidades.iniciarImportacao({ modo: "aplicar", arquivoSha256: "b".repeat(64), totalLinhas: planilha.length });
+    const { importacaoId } = await rota.entidades.iniciarImportacao({ modo: "aplicar", arquivoSha256: "b".repeat(64), totalLinhas: planilha.length, avisoAosAssociadosEm: "2026-01-02", provaDoAvisoGuardada: true });
     await rota.entidades.importarBloco({ importacaoId, inicio: 0, linhas: planilha });
     await rota.entidades.concluirImportacao({ importacaoId });
     const contatos = await db.select({ id: privateContacts.id, nome: privateContacts.fullName, codigo: privateContacts.codigoAnonimo })
@@ -216,17 +216,32 @@ describe.skipIf(!temBanco)("Pedido de contato pela entidade (integração)", () 
     const ent = daEntidade(ENT_A).entidades;
     await expect(rotaDe(MEMBRA).networkInteligente.contatoPeloPedido({ pedidoId: pedidoDaMembra }))
       .rejects.toMatchObject({ code: "NOT_FOUND", message: "PEDIDO_NAO_ENCONTRADO" });
-    await expect(ent.decidirPedido({ pedidoId: pedidoDaMembra, acao: "aceitar", canal: "email" }))
+    const sim = { autorizadoPor: "Joana Souza", autorizadoPorMeio: "whatsapp" as const };
+    await expect(ent.decidirPedido({ pedidoId: pedidoDaMembra, acao: "aceitar", canal: "email", ...sim }))
       .rejects.toMatchObject({ code: "CONFLICT", message: "PEDIDO_JA_DECIDIDO" });
     expect(await ent.decidirPedido({ pedidoId: pedidoDaMembra, acao: "encaminhar" })).toEqual({ estado: "encaminhado" });
     await expect(ent.decidirPedido({ pedidoId: pedidoDaMembra, acao: "encaminhar" }))
       .rejects.toMatchObject({ code: "CONFLICT", message: "PEDIDO_JA_DECIDIDO" });
     await expect(ent.decidirPedido({ pedidoId: pedidoDaMembra, acao: "aceitar" }))
       .rejects.toMatchObject({ code: "BAD_REQUEST", message: "CANAL_INDISPONIVEL" });
-    expect(await ent.decidirPedido({ pedidoId: pedidoDaMembra, acao: "aceitar", canal: "email" })).toEqual({ estado: "aceito" });
+    // O "sim" da empresa é obrigatório no aceite: sem quem disse sim ou sem o meio, recusa.
+    await expect(ent.decidirPedido({ pedidoId: pedidoDaMembra, acao: "aceitar", canal: "email" }))
+      .rejects.toMatchObject({ code: "BAD_REQUEST", message: "AUTORIZACAO_AUSENTE" });
+    await expect(ent.decidirPedido({ pedidoId: pedidoDaMembra, acao: "aceitar", canal: "email", autorizadoPor: "Joana Souza" }))
+      .rejects.toMatchObject({ code: "BAD_REQUEST", message: "AUTORIZACAO_AUSENTE" });
+    await expect(ent.decidirPedido({ pedidoId: pedidoDaMembra, acao: "aceitar", canal: "email", autorizadoPor: " ", autorizadoPorMeio: "email" }))
+      .rejects.toMatchObject({ code: "BAD_REQUEST", message: "AUTORIZACAO_AUSENTE" });
+    expect(await ent.decidirPedido({ pedidoId: pedidoDaMembra, acao: "aceitar", canal: "email", ...sim })).toEqual({ estado: "aceito" });
 
     const contato = await rotaDe(MEMBRA).networkInteligente.contatoPeloPedido({ pedidoId: pedidoDaMembra });
     expect(contato).toEqual({ empresa: "Empresa Um", telefone: null, email: EMAIL_DA_EMPRESA });
+    // Quem pediu não recebe quem autorizou nem o meio, nem no contato nem na conexão; a entidade, sim.
+    const [daMembra] = (await conexoesDe(MEMBRA)).filter(c => c.id === conexaoMembra);
+    expect(Object.keys(daMembra.pedidoPelaEntidade ?? {})).not.toContain("autorizadoPor");
+    expect(JSON.stringify(daMembra)).not.toContain("Joana Souza");
+    expect(JSON.stringify(contato)).not.toContain("whatsapp");
+    const daEntidadeA = (await ent.pedidos({})).pedidos.find(p => p.id === pedidoDaMembra);
+    expect(daEntidadeA).toMatchObject({ estado: "aceito", autorizadoPor: "Joana Souza", autorizadoPorMeio: "whatsapp" });
     await expect(rotaDe(ESTRANHA).networkInteligente.contatoPeloPedido({ pedidoId: pedidoDaMembra }))
       .rejects.toMatchObject({ code: "NOT_FOUND" });
     const db = (await getDb())!;
@@ -234,6 +249,9 @@ describe.skipIf(!temBanco)("Pedido de contato pela entidade (integração)", () 
       .where(and(eq(auditLogs.action, "ENTIDADE_PEDIDO_CONTATO_REVELADO"), eq(auditLogs.resourceId, pedidoDaMembra)));
     expect(trilha).toHaveLength(1);
     expect(trilha[0].userId).toBe(ids[MEMBRA]);
+    const [aceite] = await db.select().from(auditLogs)
+      .where(and(eq(auditLogs.action, "ENTIDADE_PEDIDO_ACEITAR"), eq(auditLogs.resourceId, pedidoDaMembra)));
+    expect(aceite.details).toMatchObject({ canal: "email", autorizadoPor: "Joana Souza", autorizadoPorMeio: "whatsapp" });
   });
 
   let pedidoDaDona = "";
@@ -241,7 +259,7 @@ describe.skipIf(!temBanco)("Pedido de contato pela entidade (integração)", () 
     pedidoDaDona = (await rotaDe(DONA).networkInteligente.pedirContatoPelaEntidade({ conexaoId: conexaoDona, cienteDoNome: true })).id;
     const ent = daEntidade(ENT_A).entidades;
     await ent.decidirPedido({ pedidoId: pedidoDaDona, acao: "encaminhar" });
-    await expect(ent.decidirPedido({ pedidoId: pedidoDaDona, acao: "aceitar", canal: "telefone" }))
+    await expect(ent.decidirPedido({ pedidoId: pedidoDaDona, acao: "aceitar", canal: "telefone", autorizadoPor: "Joana Souza", autorizadoPorMeio: "telefone" }))
       .rejects.toMatchObject({ code: "BAD_REQUEST", message: "CANAL_INDISPONIVEL" });
   });
 

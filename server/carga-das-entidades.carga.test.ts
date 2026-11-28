@@ -368,6 +368,9 @@ describe.skipIf(!ligado)(
                   modo: "aplicar",
                   arquivoSha256: String(arquivo).repeat(64),
                   totalLinhas: doArquivo.length,
+                  // O aviso aos associados de 15 dias ou mais (pedido da Cris de 26/11).
+                  avisoAosAssociadosEm: "2026-01-02",
+                  provaDoAvisoGuardada: true,
                 });
               for (let inicio = 0; inicio < doArquivo.length; inicio += 500) {
                 await daEntidade.entidades.importarBloco({

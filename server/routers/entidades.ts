@@ -7,7 +7,7 @@ import {
   refazerOfertasDaCnae, resumoDaEntidade, revogarConvite, ultimasImportacoes,
 } from "../entidades";
 import { decidirPedido, listarPedidosDaEntidade } from "../pedidos-pela-entidade";
-import { ACOES_DA_ENTIDADE, CANAIS_DO_PEDIDO } from "../../shared/pedidos-pela-entidade";
+import { ACOES_DA_ENTIDADE, AUTORIZADO_POR_MAX, CANAIS_DO_PEDIDO, MEIOS_DA_AUTORIZACAO } from "../../shared/pedidos-pela-entidade";
 import {
   CAMPOS_DA_PLANILHA, ESTADOS_DO_CONVENIO, ITENS_POR_LADO_MAX, LINKS_DE_ATIVACAO_POR_CHAMADA, LINHAS_POR_ARQUIVO_MAX, LINHAS_POR_BLOCO, PAISES_DE_ENTIDADE, TIPOS_DE_ENTIDADE,
   type CampoDaPlanilha,
@@ -62,6 +62,9 @@ export const entidadesRouter = router({
       modo: z.enum(["ensaio", "aplicar"]),
       arquivoSha256: z.string().regex(/^[0-9a-f]{64}$/),
       totalLinhas: z.number().int().min(1).max(LINHAS_POR_ARQUIVO_MAX),
+      // O aviso aos associados (obrigatório no aplicar; o servidor confere os 15 dias).
+      avisoAosAssociadosEm: z.string().max(10).nullable().optional(),
+      provaDoAvisoGuardada: z.boolean().optional(),
     }))
     .mutation(async ({ ctx, input }) => iniciarImportacao(await entidadeDaConta(ctx.user.openId), ctx.user.id, input)),
 
@@ -92,7 +95,12 @@ export const entidadesRouter = router({
     .query(async ({ ctx, input }) => listarPedidosDaEntidade(await entidadeDaConta(ctx.user.openId), ctx.user.id, input)),
 
   decidirPedido: entidadeProcedure
-    .input(z.object({ pedidoId: z.string().uuid(), acao: z.enum(ACOES_DA_ENTIDADE), canal: z.enum(CANAIS_DO_PEDIDO).optional() }))
+    .input(z.object({
+      pedidoId: z.string().uuid(), acao: z.enum(ACOES_DA_ENTIDADE), canal: z.enum(CANAIS_DO_PEDIDO).optional(),
+      // O "sim" da empresa: obrigatórios no aceitar (o servidor recusa sem eles).
+      autorizadoPor: z.string().max(AUTORIZADO_POR_MAX * 2).optional(),
+      autorizadoPorMeio: z.enum(MEIOS_DA_AUTORIZACAO).optional(),
+    }))
     .mutation(async ({ ctx, input }) => decidirPedido(await entidadeDaConta(ctx.user.openId), ctx.user.id, input)),
 
   // A ativação do cadastro importado (N3): o link de uso único por associado. O token sai só nesta resposta.

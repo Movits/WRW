@@ -28,6 +28,24 @@ export const ESTADOS_ABERTOS: readonly EstadoDoPedido[] = ["na_entidade", "encam
 export const ACOES_DA_ENTIDADE = ["encaminhar", "nao_encaminhar", "aceitar", "recusar"] as const;
 export type AcaoDaEntidade = (typeof ACOES_DA_ENTIDADE)[number];
 
+/**
+ * "Disponível" × "contato liberado" (pedido da Cris de 26/11): estar disponível é
+ * aparecer nos cruzamentos só como "membro da entidade X", e o convênio já
+ * autoriza. Liberar o telefone ou o e-mail exige o "sim" da PRÓPRIA empresa: no
+ * aceitar, a entidade registra quem na empresa disse sim e por qual meio. Os dois
+ * ficam no pedido e na auditoria; só a entidade os vê, nunca quem pediu.
+ */
+export const MEIOS_DA_AUTORIZACAO = ["whatsapp", "email", "telefone", "ficha_de_filiacao", "outro"] as const;
+export type MeioDaAutorizacao = (typeof MEIOS_DA_AUTORIZACAO)[number];
+/** O nome de quem na empresa disse sim (texto curto; a coluna é varchar(120)). */
+export const AUTORIZADO_POR_MAX = 120;
+
+/** O nome de quem autorizou, limpo: espaços juntados e no máximo AUTORIZADO_POR_MAX; null se curto demais. */
+export function nomeDeQuemAutorizou(texto: string | null | undefined): string | null {
+  const limpo = (texto ?? "").replace(/\s+/g, " ").trim().slice(0, AUTORIZADO_POR_MAX);
+  return limpo.length >= 2 ? limpo : null;
+}
+
 /** O canal que a empresa escolheu, entre os que a entidade já tem dela (o telefone e o e-mail cifrados da carga). */
 export const CANAIS_DO_PEDIDO = ["telefone", "email", "ambos"] as const;
 export type CanalDoPedido = (typeof CANAIS_DO_PEDIDO)[number];
