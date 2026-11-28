@@ -17,8 +17,8 @@ Os códigos de PR deste plano são A1 a A8, D1, G1a, G1b, G2 a G10, G13, G14, H1
 H16, H9b, R1, S, DOC-0 (este documento), DOC-1 e DOC-2. A numeração tem lacunas porque a
 revisão do desenho juntou, dividiu e tirou PRs: a G1 virou G1a e G1b; da H1 sobrou a H1r,
 e o resto foi para a A3; a H2 e a G11 foram absorvidas pela D1; a G12 saiu do plano,
-porque a importação é a H9, pelo navegador; e a H9b completa a H9 com WAV, OGG e WebM
-longos, na Onda 5. A H16, da agenda, entrou em 10/11. Em 15/11, o plano aprovado pelo
+porque a importação é a H9, pelo navegador; e a H9b completou a H9 com WAV, OGG e WebM
+longos, no Pacote 4b (#230). A H16, da agenda, entrou em 10/11. Em 15/11, o plano aprovado pelo
 Roberto dividiu PRs grandes, para cada uma caber numa rodada de revisão: a H4 virou H4a1,
 H4a2, H4b, H4c e H4d; a G13 virou G13a e G13b; e a H16 virou H16a, H16b e H16c. A H5, a H7
 e a H9 também foram divididas; o desenho delas, como foram entregues, está em "A H5, a
@@ -115,7 +115,7 @@ Do Roberto. Valem sobre as de 10/11 nos dois pontos abaixo.
 - **Compartilhar por link aberto, por enquanto.** Troca o "sem link público e sem senha"
   de 10/11. A dona liga o link de uma reunião pronta, e qualquer pessoa com o endereço
   `/r/{token}` ouve a gravação, lê e traduz a transcrição e pede à IA o resumo e respostas,
-  sem conta na WRW. Com a #208 (aberta), o link passa a mostrar o resumo guardado, no
+  sem conta na WRW. Com a #208 (mesclada em 16/11), o link passou a mostrar o resumo guardado, no
   lugar do resumo pedido à IA (ver as decisões de 15/11). As perguntas à IA continuam. O
   que já entrou (em [decisoes-tomadas.md](./decisoes-tomadas.md), 12/11):
   - só leitura: excluir, reprocessar e a rede particular da dona (contatos e entidades)
@@ -368,7 +368,7 @@ Em 28/11, a fila inteira está na `main`, e quase tudo o que ficava fora dela ta
 H4d entrou no Pacote 2 (#217, 16/11), e a H9b no Pacote 4b (#230, 21/11). A R1 entrou
 em duas partes, a R1a (consulta da administração) e a R1b (participantes), no Pacote 6
 (#247, 25/11). A G14 saiu em duas partes (#235, 23/11, e #262, 25/11). Seguem fora da
-`main` a A8 (ver a Onda 5) e o app das lojas (M1), nas PRs abertas #180 e #224.
+`main` a A8 (ver a Onda 5) e o app das lojas (M1), nas PRs abertas #180, #223 (a trava do app com Face ID ou digital) e #224.
 
 Tamanho: P é pequena, M é média e G é grande.
 
@@ -542,14 +542,14 @@ cada fato é a descrição da PR citada.
 - a tabela nova é `proximas_acoes`, com a coluna `google` da H5c. O lembrete do prazo no
   sino veio no mesmo pacote, pela H15.
 
-**H7, organizar as reuniões.** Saiu em três PRs; a antiga H7a, a posse do contato e do
+**H7, organizar as reuniões.** Saiu em três partes e duas PRs (H7c e H7b na #234, H7d na #235); a antiga H7a, a posse do contato e do
 contexto, foi absorvida pela H7c (#234):
 
 - **H7c** (Pacote 5a, #234, 21/11): o painel "Detalhes" edita o título, as etiquetas, o
   "Onde foi", o contato e o contexto (`meetings.atualizarDetalhes`). São até 10
   etiquetas por reunião, de até 30 letras, e o "Onde foi" tem até 120 letras;
 - a posse do contato e do contexto passa a ser conferida no servidor: o id de outra conta
-  dá "não encontrado". A migração 0023 traz as colunas `etiquetas` e `onde_foi`;
+  dá "não encontrado". A migração 0024 traz as colunas `etiquetas` e `onde_foi`;
 - **H7b** (#234): o "Buscar nas reuniões" filtra na hora pelo título, pelas etiquetas,
   pelo "Onde foi", pelo contato e pelo contexto;
 - a partir de 3 letras (2 em chinês e japonês), `meetings.buscar` procura também na
