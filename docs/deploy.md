@@ -427,7 +427,7 @@ e uma opcional:
 | Variável | Para quê | Valor |
 |---|---|---|
 | `DATABASE_URL` | criar e apagar as contas QA, ler auditoria e migrações | a URI do Aiven, com o `ssl` já ajustado |
-| `EXAME_BASE_URL` | opcional: o site examinado | padrão `https://mmm-gud5.onrender.com`; `http://localhost:3000` examina o `pnpm dev` |
+| `EXAME_BASE_URL` | opcional: o site examinado | padrão `https://wrwglobal.org` (era o `.onrender.com` até a A8, que redireciona as páginas de lá com 301); `http://localhost:3000` examina o `pnpm dev` |
 
 `EXAME_BASE_URL` também pode vir do ambiente (`EXAME_BASE_URL=... node ...`), e aí
 vence o valor do arquivo. `JWT_SECRET` não é necessário: o exame faz login pela

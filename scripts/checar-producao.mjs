@@ -16,7 +16,8 @@
 // lê .env.producao se existir, senão .env (e avisa: o .env de trabalho não deveria
 // carregar segredo de produção). JWT_SECRET NÃO é necessário: o exame não forja
 // sessão. EXAME_BASE_URL (variável de ambiente vence o arquivo) aponta o site;
-// padrão https://mmm-gud5.onrender.com.
+// padrão https://wrwglobal.org (desde a A8, as páginas do .onrender.com
+// redirecionam para lá com 301, e o exame leria o domínio pela metade).
 //
 // Saída: uma linha por checagem (OK, FALHA, PULADO, ALERTA, LIMITE, INFO, EXCECAO,
 // LIMPEZA COM ERRO) e um resumo final. Código de saída 0 SÓ se nada reprovou: falha
@@ -79,7 +80,7 @@ if (!DATABASE_URL) {
   console.error(`${arquivoEnv} precisa de DATABASE_URL (a do banco examinado). JWT_SECRET não é mais necessário.`);
   process.exit(2);
 }
-const BASE = (process.env.EXAME_BASE_URL || env.EXAME_BASE_URL || "https://mmm-gud5.onrender.com").replace(/\/$/, "");
+const BASE = (process.env.EXAME_BASE_URL || env.EXAME_BASE_URL || "https://wrwglobal.org").replace(/\/$/, "");
 
 // ── Constantes do exame ──────────────────────────────────────────────────────
 const PREFIXO_QA = "qa_exame";
