@@ -74,7 +74,9 @@ a aplicação fala MySQL pelo driver `mysql2`.
 6. Depois do primeiro deploy, voltar em *Environment* e apontar `FRONTEND_URL` para o
    endereço público do site. Em produção, ele é `https://wrwglobal.org`, e o www
    redireciona para ele com 301 (painel do Render, conferido pelo Roberto em 21/11/2026,
-   às 13:35). O endereço `*.onrender.com` só serve enquanto não há domínio próprio.
+   às 13:35). Com o `FRONTEND_URL` https, as páginas abertas pelo `*.onrender.com` vão
+   com 301 ao mesmo caminho nele; a API (`/api/`) continua respondendo lá (A8,
+   `server/_core/redirecionar-ao-dominio.ts`).
 
 **Plano gratuito × pago:** no plano gratuito do Render, o serviço dorme depois de um
 tempo sem acesso, e a primeira visita seguinte demora de 30 a 60 segundos. O serviço

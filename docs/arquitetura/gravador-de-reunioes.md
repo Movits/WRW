@@ -349,7 +349,7 @@ tela e a rota usam (`/gravar?emPartes=1` e `/api/reunioes/:id/partes/:seq`).
     usuária cadastrar uma chave, ele não pode mais mudar. Decidido pelo Roberto em 15/11:
     `WEBAUTHN_RP_ID` é `wrwglobal.org`, e `WEBAUTHN_ORIGENS` leva `https://wrwglobal.org` e
     `https://www.wrwglobal.org`. A chave presa a `wrwglobal.org` vale com e sem www. Ela
-    não nasce no endereço `.onrender.com`, que a A8 vai redirecionar para o domínio
+    não nasce no endereço `.onrender.com`, cujas páginas a A8 redireciona para o domínio
     próprio: lá a chave não vale, e o botão não aparece, como em qualquer origem fora da
     lista. O Roberto põe as duas variáveis no Render; até lá, a função fica invisível em
     produção.
@@ -367,8 +367,8 @@ H4d vem por último, porque espera a Glenda. A H9b, a R1, a A8, a G14 e o app da
 Em 28/11, a fila inteira está na `main`, e quase tudo o que ficava fora dela também. A
 H4d entrou no Pacote 2 (#217, 16/11), e a H9b no Pacote 4b (#230, 21/11). A R1 entrou
 em duas partes, a R1a (consulta da administração) e a R1b (participantes), no Pacote 6
-(#247, 25/11). A G14 saiu em duas partes (#235, 23/11, e #262, 25/11). Seguem fora da
-`main` a A8 (ver a Onda 5) e o app das lojas (M1), nas PRs abertas #180, #223 (a trava do app com Face ID ou digital) e #224.
+(#247, 25/11). A G14 saiu em duas partes (#235, 23/11, e #262, 25/11). A A8 entrou em 28/11 (ver a Onda 5). Segue fora da
+`main` o app das lojas (M1), nas PRs abertas #180, #223 (a trava do app com Face ID ou digital) e #224.
 
 Tamanho: P é pequena, M é média e G é grande.
 
@@ -512,10 +512,12 @@ Tamanho: P é pequena, M é média e G é grande.
     antigas fica, para o reprocesso e a junção (ver "Decisões tomadas", 25/11/2026).
 - **A8:** redirecionar o endereço `.onrender.com` do Render para o domínio próprio. O
   `FRONTEND_URL` de produção é `https://wrwglobal.org`, e o www redireciona para ele com
-  301 (conferido pelo Roberto no painel do Render em 21/11/2026, às 13:35). Falta o
-  health check. Em 28/11, a `main` ainda não redireciona o `.onrender.com`: ele só aparece
-  em comentários, e só o "Continuar com Google" recomeça no host do `FRONTEND_URL`
-  (`server/rotas-de-entrar-com-google.ts`). O "A8" do Pacote 6 (#247) é outro código, o
+  301 (conferido pelo Roberto no painel do Render em 21/11/2026, às 13:35). Feita em
+  28/11 (`server/_core/redirecionar-ao-dominio.ts`): a página aberta pelo `.onrender.com`
+  (GET ou HEAD fora de `/api/`) vai com 301 ao mesmo caminho no `FRONTEND_URL`. A API
+  fica onde está: o exame de produção, o webhook do Daily, os retornos do OAuth, as rotas
+  agendadas e o health check, se apontar para `/api/`. Sem `FRONTEND_URL` https, nada
+  muda. O "A8" do Pacote 6 (#247) é outro código, o
   "Continuar com Google" do plano de conta, e não esta PR.
 
 ## A H5, a H7 e a H9 como foram entregues
