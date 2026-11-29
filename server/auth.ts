@@ -7,6 +7,9 @@ import { descreverErroDeBanco, ehErroDeBancoIndisponivel } from "./banco-indispo
 import { filaDoBcrypt } from "./fila-do-bcrypt";
 import { abrirSessao, ipGravadoNaSessao } from "./sessao";
 import crypto from "crypto";
+import { cancelarNaEntrada, podeVoltar } from "./exclusao-adiada";
+
+export const MENSAGEM_CONTA_DESATIVADA = "Esta conta foi desativada. Entre em contato com o suporte.";
 
 /**
  * O `.catch` das gravações de tentativa do login (`recordLoginAttempt`). Banco
@@ -146,8 +149,10 @@ export async function loginUser(params: {
 
   const user = userRows[0];
 
-  if (!user.isActive) {
-    throw new Error("Esta conta foi desativada. Entre em contato com o suporte.");
+  // A conta desativada só pelo pedido de exclusão, dentro dos 30 dias, entra:
+  // conferida a senha, a entrada desfaz o pedido (server/exclusao-adiada.ts).
+  if (!user.isActive && !podeVoltar(user)) {
+    throw new Error(MENSAGEM_CONTA_DESATIVADA);
   }
 
   if (!user.passwordHash) {
@@ -168,6 +173,13 @@ export async function loginUser(params: {
   // Login bem-sucedido: limpar tentativas anteriores. A sessão ainda não foi
   // aberta: com o banco fora do ar, o login para aqui.
   await recordLoginAttempt(identifier, chaveDoBloqueio, true).catch(relancarSeOBancoCaiu("as tentativas erradas não foram zeradas"));
+
+  // A dona que pediu a exclusão e voltou dentro do prazo: o pedido se desfaz
+  // aqui, com a senha já conferida. Se a varredura a tomou no meio, a conta
+  // segue desativada e a entrada é recusada.
+  if (!user.isActive && !(await cancelarNaEntrada(db, user.id))) {
+    throw new Error(MENSAGEM_CONTA_DESATIVADA);
+  }
 
   // Atualizar lastSignedIn
   await db.update(users).set({ lastSignedIn: new Date() }).where(eq(users.id, user.id));

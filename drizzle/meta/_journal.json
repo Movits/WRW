@@ -267,6 +267,13 @@
       "when": 1795882252148,
       "tag": "0037_aviso-mei-e-sim-da-empresa",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "5",
+      "when": 1795904987314,
+      "tag": "0038_exclusao-com-prazo",
+      "breakpoints": true
     }
   ]
 }

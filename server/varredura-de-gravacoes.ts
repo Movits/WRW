@@ -2,6 +2,8 @@ import { descreverErroDeBanco } from "./banco-indisponivel";
 import { limparGravacoesVencidas, tirarOPrazoDosArquivosDeAntes, VarreduraInterrompida, type ResultadoDaVarredura } from "./meeting-service";
 import { esvaziarLixeiraVencida } from "./lixeira-de-reunioes";
 import { createAuditLog } from "./security";
+import { exigirDb } from "./db";
+import { excluirContasVencidas } from "./exclusao-adiada";
 
 /**
  * O laço que tira do bucket o áudio e os arquivos das reuniões que a dona (ou a
@@ -41,6 +43,11 @@ import { createAuditLog } from "./security";
  *   exclusão de sempre). A que excluiu algo vai para a auditoria
  *   (CRON_TRASH_PURGED, só as contagens). O erro dela é log e não segura a do
  *   áudio, nem a do áudio segura a dela.
+ * - O prazo de arrependimento da exclusão da conta (30 dias, 28/11/2026) vence
+ *   no mesmo laço, depois da lixeira: cada passada exclui de vez as contas cujo
+ *   pedido de exclusão venceu (excluirContasVencidas, em
+ *   server/exclusao-adiada.ts, que grava o ACCOUNT_DELETED de cada uma), com ou
+ *   sem bucket, como a lixeira. O erro dela é log e não segura as outras.
  */
 
 /** Intervalo entre o fim de uma passada e o começo da seguinte. */
@@ -111,11 +118,24 @@ async function passadaDoPrazoAntigo(): Promise<void> {
   }
 }
 
+/** As contas com o prazo de arrependimento vencido: nunca lança; o erro vai para o log. */
+async function passadaDasContas(origem: Origem): Promise<void> {
+  try {
+    const resultado = await excluirContasVencidas(await exigirDb(), { deveParar: () => parada });
+    if (resultado.excluidas > 0) {
+      console.warn(`[${origem}] Contas com o prazo de arrependimento vencido: ${resultado.excluidas} de ${resultado.encontradas} excluídas de vez.`);
+    }
+  } catch (erro) {
+    console.error(`[${origem}] Não foi possível excluir as contas com o prazo de arrependimento vencido:`, descreverErroDeBanco(erro));
+  }
+}
+
 async function umaPassada(origem: Origem): Promise<ResultadoDaVarredura | null> {
   try {
     return await passadaDoAudio(origem);
   } finally {
     await passadaDaLixeira(origem);
+    await passadaDasContas(origem);
   }
 }
 

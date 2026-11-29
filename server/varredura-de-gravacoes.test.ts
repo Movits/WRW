@@ -34,6 +34,11 @@ vi.mock("./security", () => ({ createAuditLog: (...args: unknown[]) => createAud
 // no banco está em server/lixeira-de-reunioes.integracao.test.ts.
 const esvaziarLixeiraVencida = vi.hoisted(() => vi.fn());
 vi.mock("./lixeira-de-reunioes", () => ({ esvaziarLixeiraVencida: (...args: unknown[]) => esvaziarLixeiraVencida(...args) }));
+// As contas com o prazo de arrependimento vencido (28/11/2026) também; o que a
+// exclusão faz no banco está em server/exclusao-adiada.integracao.test.ts.
+const excluirContasVencidas = vi.hoisted(() => vi.fn());
+vi.mock("./exclusao-adiada", () => ({ excluirContasVencidas: (...args: unknown[]) => excluirContasVencidas(...args) }));
+vi.mock("./db", () => ({ exigirDb: async () => ({ banco: "dublê" }) }));
 
 type Laco = typeof import("./varredura-de-gravacoes");
 let laco: Laco;
@@ -58,6 +63,8 @@ beforeEach(async () => {
   tirarOPrazoDosArquivosDeAntes.mockResolvedValue(0);
   esvaziarLixeiraVencida.mockReset();
   esvaziarLixeiraVencida.mockResolvedValue({ encontradas: 0, apagadas: 0 });
+  excluirContasVencidas.mockReset();
+  excluirContasVencidas.mockResolvedValue({ encontradas: 0, excluidas: 0 });
   createAuditLog.mockClear();
   process.env.STORAGE_BUCKET = "bucket-de-teste";
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -288,6 +295,31 @@ describe("a lixeira vencida no mesmo laço (H7d)", () => {
     expect(deveParar()).toBe(true);
     terminar();
     await expect(parando).resolves.toEqual({ emCurso: true, terminou: true });
+  });
+});
+
+describe("as contas com o prazo de arrependimento vencido no mesmo laço", () => {
+  it("cada passada as exclui depois da lixeira, com o banco e o deveParar do laço, com ou sem bucket", async () => {
+    delete process.env.STORAGE_BUCKET;
+    excluirContasVencidas.mockResolvedValueOnce({ encontradas: 2, excluidas: 2 });
+    laco.iniciarVarreduraDeGravacoes();
+    await esvaziar();
+    expect(excluirContasVencidas).toHaveBeenCalledTimes(1);
+    const [banco, opcoes] = excluirContasVencidas.mock.calls[0] as [unknown, { deveParar: () => boolean }];
+    expect(banco).toEqual({ banco: "dublê" });
+    expect(opcoes.deveParar()).toBe(false);
+    expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).toContain("2 de 2 excluídas de vez");
+    await vi.advanceTimersByTimeAsync(laco.INTERVALO_DA_VARREDURA_DE_GRAVACOES_MS);
+    expect(excluirContasVencidas).toHaveBeenCalledTimes(2);
+  });
+
+  it("o erro dela é log e não segura a passada seguinte", async () => {
+    excluirContasVencidas.mockRejectedValueOnce(new Error("banco fora"));
+    laco.iniciarVarreduraDeGravacoes();
+    await esvaziar();
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).toContain("prazo de arrependimento vencido");
+    await vi.advanceTimersByTimeAsync(laco.INTERVALO_DA_VARREDURA_DE_GRAVACOES_MS);
+    expect(excluirContasVencidas).toHaveBeenCalledTimes(2);
   });
 });
 

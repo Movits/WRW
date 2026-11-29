@@ -3532,26 +3532,39 @@
   "conta": {
     "excluir": {
       "titulo": "Excluir minha conta",
-      "descricao": "Sair da plataforma apaga do banco tudo o que é seu: perfil, contatos, reuniões, oportunidades e arquivos.",
+      "descricao": "Pedir a exclusão desativa sua conta na hora e apaga tudo o que é seu 30 dias depois: perfil, contatos, reuniões, oportunidades e arquivos. Até lá, é só entrar de novo para desistir.",
       "botao": "Excluir minha conta",
       "ultimaAdministradora": "Você é o último administrador da plataforma. Promova outro membro a Ouro antes de excluir sua conta.",
       "semSenha": "Esta conta não tem senha cadastrada. Use \"Esqueci minha senha\" para criar uma e depois volte aqui.",
+      "passoMotivoTitulo": "Por que você está saindo?",
+      "passoMotivoTexto": "Sua resposta vai para o time, sem o seu nome, e nos ajuda a melhorar.",
+      "motivos": {
+        "nao_uso": "Não uso mais a plataforma",
+        "nao_encontrei_conexoes": "Não encontrei as conexões que procurava",
+        "dificil_de_usar": "A plataforma é difícil de usar",
+        "falta_funcao": "Falta uma função de que preciso",
+        "privacidade": "Tenho dúvidas sobre privacidade ou meus dados",
+        "outra_conta": "Tenho ou vou criar outra conta",
+        "outro": "Outro motivo"
+      },
+      "labelComentario": "Quer contar mais? (opcional)",
+      "dicaComentario": "Não escreva dados pessoais aqui.",
+      "continuar": "Continuar",
+      "voltar": "Voltar",
       "dialogoTitulo": "Excluir minha conta",
-      "dialogoTexto": "Ao confirmar, estes dados são apagados na hora:",
+      "dialogoTexto": "Ao confirmar, sua conta é desativada na hora. Se você não voltar em 30 dias, estes dados são apagados:",
       "item1": "Seu perfil, suas fotos e os termos que você aceitou.",
       "item2": "Sua rede particular de contatos, com o que cada contato possui e procura.",
       "item3": "Seus contextos, suas reuniões, as gravações e as transcrições.",
       "item4": "Suas oportunidades, seus interesses e as salas de negociação em que você está.",
       "item5": "Seus documentos de verificação e os arquivos que você enviou.",
-      "semVolta": "A exclusão é imediata e a plataforma não tem como desfazê-la.",
+      "prazo": "Você tem 30 dias para mudar de ideia: entre de novo até {{data}} e tudo volta como estava. Depois disso, a exclusão não tem volta.",
       "labelConfirmacao": "Para confirmar, digite: {{valor}}",
       "labelSenha": "Sua senha",
       "cancelar": "Cancelar",
-      "confirmar": "Excluir definitivamente",
-      "excluindo": "Excluindo...",
-      "sucesso": "Sua conta e seus dados foram excluídos.",
-      "sucessoComPendencias": "Sua conta e seus dados foram excluídos. {{quantidade}} arquivo(s) ainda não saíram do armazenamento e podem levar mais tempo; a remoção deles ficou registrada.",
-      "googleNaoConfirmou": "A conexão com a Google Agenda saiu junto com a conta, mas a Google não confirmou que tirou o acesso da Marquesa Global Match. Se quiser, tire esse acesso nas configurações da sua conta Google."
+      "confirmar": "Pedir a exclusão",
+      "excluindo": "Enviando...",
+      "sucesso": "Sua conta foi desativada e será excluída em {{data}}. Para desistir, é só entrar de novo até lá."
     }
   },
   "termoGeral": {

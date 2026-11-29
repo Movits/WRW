@@ -67,10 +67,36 @@ export const users = mysqlTable("users", {
   // linha em `entidades` e abre o painel da entidade. Gravado junto com a linha,
   // na mesma transação, pela equipe (`entidades.admin.criar`).
   isEntidade: boolean("isEntidade").default(false).notNull(),
+  // A exclusão com prazo de arrependimento (server/exclusao-adiada.ts): a hora,
+  // em ms, em que a dona pediu para sair. Nula: nenhum pedido. Preenchida, a
+  // conta fica desativada (isActive = false) e guardada por 30 dias; entrar de
+  // novo dentro do prazo apaga a marca e reativa a conta; vencido o prazo, a
+  // varredura roda a exclusão definitiva (server/exclusao-de-conta.ts). O valor
+  // 0 é a varredura que já tomou a conta para excluir: nenhuma entrada a reativa.
+  exclusaoPedidaEm: bigint("exclusao_pedida_em", { mode: "number" }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
-});
+}, (table) => ({
+  exclusaoPedidaIdx: index("users_exclusao_pedida_idx").on(table.exclusaoPedidaEm),
+}));
+
+// ============================================================
+// POR QUE AS CONTAS SAEM (o "por que você está saindo" do pedido de exclusão)
+// ============================================================
+// Uma linha por pedido de exclusão, para o time ler. SEM coluna de usuária, de
+// propósito: a linha fica depois que a conta sai (é o retorno ao time), e não
+// pode apontar para ninguém. O motivo é um código da lista fechada de
+// shared/exclusao-de-conta.ts; o comentário é opcional, até 1000 caracteres, e
+// a tela pede que não leve dado pessoal. A exclusão da conta não a apaga.
+export const saidasDaConta = mysqlTable("saidas_da_conta", {
+  id: int("id").autoincrement().primaryKey(),
+  motivo: varchar("motivo", { length: 40 }).notNull(),
+  comentario: text("comentario"),
+  pedidoEm: bigint("pedido_em", { mode: "number" }).notNull(),
+}, (table) => ({
+  pedidoEmIdx: index("saidas_da_conta_pedido_em_idx").on(table.pedidoEm),
+}));
 
 // ============================================================
 // PERFIL PROFISSIONAL DO USUÁRIO
