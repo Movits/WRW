@@ -174,13 +174,6 @@ export async function loginUser(params: {
   // aberta: com o banco fora do ar, o login para aqui.
   await recordLoginAttempt(identifier, chaveDoBloqueio, true).catch(relancarSeOBancoCaiu("as tentativas erradas não foram zeradas"));
 
-  // A dona que pediu a exclusão e voltou dentro do prazo: o pedido se desfaz
-  // aqui, com a senha já conferida. Se a varredura a tomou no meio, a conta
-  // segue desativada e a entrada é recusada.
-  if (!user.isActive && !(await cancelarNaEntrada(db, user.id))) {
-    throw new Error(MENSAGEM_CONTA_DESATIVADA);
-  }
-
   // Atualizar lastSignedIn
   await db.update(users).set({ lastSignedIn: new Date() }).where(eq(users.id, user.id));
 
@@ -206,6 +199,14 @@ export async function loginUser(params: {
   if (contaAgora?.passwordHash !== passwordHash) {
     await invalidateSessionByToken(sessionToken);
     throw new Error("E-mail ou senha incorretos.");
+  }
+
+  // A dona que pediu a exclusão e voltou dentro do prazo: o pedido se desfaz
+  // aqui, com a senha conferida e relida. Se a varredura a tomou no meio, a
+  // conta segue desativada, a sessão cai e a entrada é recusada.
+  if (!user.isActive && !(await cancelarNaEntrada(db, user.id))) {
+    await invalidateSessionByToken(sessionToken);
+    throw new Error(MENSAGEM_CONTA_DESATIVADA);
   }
 
   return { token, user, expiresAt };

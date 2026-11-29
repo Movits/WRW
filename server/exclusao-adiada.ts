@@ -29,6 +29,7 @@ import { auditLogs, platformNotifications, saidasDaConta, sessions, users } from
 import { PRAZO_DE_ARREPENDIMENTO_MS, excluiEm, type MotivoDeSaida } from "@shared/exclusao-de-conta";
 import { excluirConta, type Db } from "./exclusao-de-conta";
 import { createAuditLog, linhasAlcancadas } from "./security";
+import { ehErroDeBancoIndisponivel } from "./banco-indisponivel";
 
 export const ACAO_PEDIDO = "ACCOUNT_DELETION_REQUESTED";
 export const ACAO_CANCELAMENTO = "ACCOUNT_DELETION_CANCELLED";
@@ -214,7 +215,7 @@ export function chavesParaAuditoria(chaves: string[]): Record<string, unknown> {
 
 // ─── O fim do prazo ──────────────────────────────────────────────────────────
 
-export type ResultadoDasContasVencidas = { encontradas: number; excluidas: number };
+export type ResultadoDasContasVencidas = { encontradas: number; excluidas: number; falhas: number };
 
 /**
  * Exclui de vez as contas cujo prazo de arrependimento venceu, até `limite` por
@@ -224,7 +225,9 @@ export type ResultadoDasContasVencidas = { encontradas: number; excluidas: numbe
  * varredura a pula; a que chega depois não acha mais o prazo. A exclusão que
  * parar no meio (banco fora, servidor saindo) deixa a marca 0, que é vencida, e
  * a passada seguinte a retoma: `excluirConta` só apaga, então rodar de novo é
- * seguro. O erro de uma conta sobe (a varredura o registra) e para a passada.
+ * seguro. O erro de uma conta vai ao log e a passada segue para as outras (uma
+ * conta que sempre falha não pode travar as demais); o banco fora do ar sobe e
+ * para a passada.
  */
 export async function excluirContasVencidas(
   db: Db,
@@ -241,6 +244,7 @@ export async function excluirContasVencidas(
     .where(and(eq(users.isActive, false), isNotNull(users.exclusaoPedidaEm), lte(users.exclusaoPedidaEm, corte)))
     .orderBy(asc(users.exclusaoPedidaEm)).limit(opcoes.limite ?? CONTAS_VENCIDAS_POR_PASSADA);
   let excluidas = 0;
+  let falhas = 0;
   for (const conta of vencidas) {
     if (opcoes.deveParar?.()) break;
     const tomada = await db.update(users).set({ exclusaoPedidaEm: MARCA_EM_EXCLUSAO })
@@ -249,7 +253,15 @@ export async function excluirContasVencidas(
         isNotNull(users.exclusaoPedidaEm), lte(users.exclusaoPedidaEm, corte),
       ));
     if (linhasAlcancadas(tomada) !== 1) continue;
-    const relatorio = await excluir(db, conta);
+    let relatorio: Awaited<ReturnType<typeof excluirConta>>;
+    try {
+      relatorio = await excluir(db, conta);
+    } catch (erro) {
+      if (ehErroDeBancoIndisponivel(erro)) throw erro;
+      falhas += 1;
+      console.error(`[ExclusãoAdiada] a exclusão definitiva da conta ${conta.id} falhou; a passada seguinte tenta de novo:`, erro instanceof Error ? erro.message : erro);
+      continue;
+    }
     // O registro nasce DEPOIS de apagar: o passo de `audit_logs` levaria embora
     // uma linha escrita antes. `details` não guarda nome nem e-mail — contagens,
     // nomes de tabela e, dos objetos que o bucket recusou apagar, a pasta e a
@@ -276,5 +288,5 @@ export async function excluirContasVencidas(
     });
     excluidas += 1;
   }
-  return { encontradas: vencidas.length, excluidas };
+  return { encontradas: vencidas.length, excluidas, falhas };
 }

@@ -85,7 +85,7 @@ describe("a varredura do fim do prazo", () => {
     const resultado = await excluirContasVencidas(db, { agora: AGORA, excluir });
     expect(tomadas).toEqual([{ exclusaoPedidaEm: MARCA_EM_EXCLUSAO }]);
     expect(excluir).toHaveBeenCalledWith(db, { id: 7, openId: "open-7", email: "dona@exemplo.com" });
-    expect(resultado).toEqual({ encontradas: 1, excluidas: 1 });
+    expect(resultado).toEqual({ encontradas: 1, excluidas: 1, falhas: 0 });
   });
 
   it("a conta que a entrada reativou antes de a varredura tomá-la não é excluída", async () => {
@@ -97,7 +97,32 @@ describe("a varredura do fim do prazo", () => {
     const resultado = await excluirContasVencidas(db, { agora: AGORA, excluir });
     expect(excluir).toHaveBeenCalledTimes(1);
     expect(excluir.mock.calls[0][1]).toMatchObject({ id: 8 });
-    expect(resultado).toEqual({ encontradas: 2, excluidas: 1 });
+    expect(resultado).toEqual({ encontradas: 2, excluidas: 1, falhas: 0 });
+  });
+
+  it("a conta cuja exclusão falha não trava as outras: vai ao log, sem o registro de excluída", async () => {
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    const excluir = vi.fn().mockRejectedValueOnce(new Error("DELETE recusado")).mockResolvedValueOnce(RELATORIO);
+    const { db } = bancoDaVarredura([
+      { id: 7, openId: "open-7", email: null },
+      { id: 8, openId: "open-8", email: null },
+    ]);
+    const resultado = await excluirContasVencidas(db, { agora: AGORA, excluir });
+    expect(resultado).toEqual({ encontradas: 2, excluidas: 1, falhas: 1 });
+    expect(auditoria.filter(linha => linha.action === ACAO_EXCLUSAO).map(linha => linha.userId)).toEqual([8]);
+    expect(JSON.stringify(erro.mock.calls)).toContain("conta 7 falhou");
+    erro.mockRestore();
+  });
+
+  it("o banco fora do ar para a passada (e sobe), em vez de virar falha de uma conta", async () => {
+    const queda = Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
+    const excluir = vi.fn().mockRejectedValue(queda);
+    const { db } = bancoDaVarredura([
+      { id: 7, openId: "open-7", email: null },
+      { id: 8, openId: "open-8", email: null },
+    ]);
+    await expect(excluirContasVencidas(db, { agora: AGORA, excluir })).rejects.toBe(queda);
+    expect(excluir).toHaveBeenCalledTimes(1);
   });
 
   it("o servidor saindo para a passada entre uma conta e outra", async () => {
