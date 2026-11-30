@@ -119,7 +119,9 @@ function SalaDaReuniao({ meetingId }: { meetingId: string }) {
   // networkMode "always": sem internet, a consulta falha na hora. No padrão ela
   // ficaria pausada, e o "Entrar de novo", que a espera, pareceria quebrado.
   const consulta = trpc.salaDeVideo.estado.useQuery({ meetingId }, { enabled: podeAbrir && semChamada, retry: false, networkMode: "always" });
-  const pedirFicha = trpc.salaDeVideo.entrar.useMutation();
+  // Também aqui: pausada sem internet, a ficha sairia quando a rede voltasse,
+  // mesmo depois do Cancelar, e ocuparia um lugar da sala por 10 minutos.
+  const pedirFicha = trpc.salaDeVideo.entrar.useMutation({ networkMode: "always" });
   // Sem poder abrir, nada do que o React Query guardou vale: ele devolve a última
   // resposta mesmo com a consulta desligada, e a antessala pediria a câmera numa
   // página sem os cabeçalhos da sala.

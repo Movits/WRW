@@ -16,13 +16,14 @@ import { cspPorPagina, permissoesDaPagina, securityHeadersMiddleware } from "./_
 
 const ID = "8b1f6a2e-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
 
-/** São a página da sala para o wouter (`/sala/:id`): maiúsculas, barra no fim e busca não mudam isso. */
-const DA_SALA = [`/sala/${ID}`, `/sala/${ID}/`, `/SALA/${ID}`, `/sala/${ID}?x=1`, "/sala/qualquer"];
+/** São a página da sala para o wouter (`/sala/:id`): maiúsculas, barra no fim, busca e letra codificada não mudam isso. */
+const DA_SALA = [`/sala/${ID}`, `/sala/${ID}/`, `/SALA/${ID}`, `/sala/${ID}?x=1`, "/sala/qualquer", `/%73ala/${ID}`];
 
 /** Parecem, mas não são: se uma ganhasse a exceção, ela sairia da página da sala. */
 const FORA_DA_SALA = [
   "/", "/login", "/meetings", `/meetings/${ID}`, "/gravar", "/r/token", "/sala", "/sala/", `/sala/${ID}/outra`,
-  `/salas/${ID}`, `/sala-de-video/${ID}`, `/x/sala/${ID}`, "/?voltar=/sala/x", "/api/trpc/salaDeVideo.estado", "/api/sala-de-video/avisos",
+  `/salas/${ID}`, `/sala-de-video/${ID}`, `/x/sala/${ID}`, "/?voltar=/sala/x", `/%2573ala/${ID}`, `/sala%2F${ID}`,
+  "/api/trpc/salaDeVideo.estado", "/api/sala-de-video/avisos",
 ];
 
 function diretivas(csp: string): Record<string, string> {

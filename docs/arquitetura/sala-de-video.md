@@ -653,9 +653,12 @@ escolher:
   dela recarrega a página (`client/src/components/GuardaDaPaginaDaSala.tsx`). Com uma
   gravação ou um envio em curso, a sala espera, e só recarrega depois de 3 segundos
   seguidos sem nenhum dos dois (entre gravar e enviar há um instante livre, e recarregar
-  nele perderia o fim do áudio). Quem sai da sala com um deles em curso, ou com uma
-  mutação em andamento (o Sair da conta ainda precisa apagar as vozes guardadas no
-  aparelho), fica sem a recarga: a política da sala segue até a próxima carga.
+  nele perderia o fim do áudio). A entrada também espera as mutações em andamento, como o
+  envio de uma foto, com o carregando na tela. Quem sai da sala com uma gravação, um envio
+  ou uma mutação em andamento (o Sair da conta ainda precisa apagar as vozes guardadas no
+  aparelho) fica sem a recarga: a política da sala segue até a próxima carga. O servidor, a
+  carga e a guarda decidem pelo mesmo caminho cru, com a mesma decodificação do wouter: se
+  usassem caminhos diferentes, um endereço como `/%73ala/x` recarregaria sem parar.
 - **O `:id` é o da reunião**, e não o da sala: o estado da V1 já responde por ele, e o
   endereço continua valendo quando a sala fecha e outra abre. A V5 pode usá-lo na agenda.
 - **Só a dona entra.** O "Abrir sala", a entrada das participantes e dos visitantes, com o

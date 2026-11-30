@@ -88,8 +88,9 @@ export function useChamadaDaSala() {
     entrar,
     voltarAAntessala,
     sair,
-    ligarCamera: useCallback((ligada: boolean) => chamada.current?.ligarCamera(ligada), []),
-    ligarMicrofone: useCallback((ligado: boolean) => chamada.current?.ligarMicrofone(ligado), []),
+    // Tentar ligar tira o aviso da tentativa anterior; se falhar de novo, o Daily avisa outra vez.
+    ligarCamera: useCallback((ligada: boolean) => { if (ligada) setAviso(null); chamada.current?.ligarCamera(ligada); }, []),
+    ligarMicrofone: useCallback((ligado: boolean) => { if (ligado) setAviso(null); chamada.current?.ligarMicrofone(ligado); }, []),
     compartilharTela: useCallback(() => { setAviso(null); chamada.current?.compartilharTela(); }, []),
     pararDeCompartilhar: useCallback(() => chamada.current?.pararDeCompartilhar(), []),
   };

@@ -28,10 +28,11 @@ export type AcaoDaPagina =
   | "esperar";
 
 /**
- * O que fazer ao chegar a `caminho`. Com a página `ocupada` (a sessão de
- * lib/sessao-ocupada.ts ou, na saída, uma mutação), entrar na sala espera, e
- * sair dela não recarrega: a política da sala segue até a próxima carga, o que
- * não quebra nada (ela só aceita a mais o código do Daily e a câmera).
+ * O que fazer ao chegar a `caminho` (o cru, como ehPaginaDaSala pede). Com a
+ * página `ocupada` (a sessão de lib/sessao-ocupada.ts ou, na saída, uma
+ * mutação), entrar na sala espera, e sair dela não recarrega: a política da
+ * sala segue até a próxima carga, o que não quebra nada (ela só aceita a mais o
+ * código do Daily e a câmera).
  */
 export function acaoDaPagina(caminho: string, carregadaComoSala: boolean, ocupada: boolean): AcaoDaPagina {
   const daSala = ehPaginaDaSala(caminho);

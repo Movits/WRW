@@ -4705,7 +4705,7 @@
     "voceSaiu": "Você saiu da sala.",
     "entrarDeNovo": "Entrar de novo",
     "espera": {
-      "texto": "Há uma gravação ou um envio em andamento nesta aba. Quando terminar, a sala abre sozinha.",
+      "texto": "Há uma gravação ou um envio em andamento nesta aba. Quando terminar, a sala abre sozinha. Se você abrir agora, o que ainda não foi enviado pode se perder.",
       "abrirAgora": "Abrir a sala agora"
     },
     "antessala": {

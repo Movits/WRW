@@ -146,6 +146,21 @@ describe("durante e no fim", () => {
     expect(chamada.compartilharTela).toHaveBeenCalledTimes(1);
   });
 
+  it("tentar ligar a câmera ou o microfone tira o aviso; desligar, não; e a falha nova avisa de novo", async () => {
+    const { result, chamada } = await dentro();
+    const avisar = () => act(() => entradas[0].ouvintes.aoAvisar("aparelho"));
+    for (const comando of ["ligarCamera", "ligarMicrofone"] as const) {
+      avisar();
+      act(() => { result.current[comando](false); });
+      expect(result.current.aviso).toBe("aparelho");
+      act(() => { result.current[comando](true); });
+      expect(result.current.aviso).toBeNull();
+      expect(chamada[comando].mock.calls).toEqual([[false], [true]]);
+    }
+    avisar();
+    expect(result.current.aviso).toBe("aparelho");
+  });
+
   it("sair solta a chamada e diz que foi a pessoa que saiu; depois dá para entrar de novo", async () => {
     const { result, chamada } = await dentro();
     act(() => result.current.sair());

@@ -19,6 +19,7 @@ const duble = vi.hoisted(() => ({
   consulta: {} as Record<string, unknown>,
   opcoesDaConsulta: [] as { entrada: unknown; opcoes: { enabled: boolean } }[],
   mutateAsync: vi.fn(),
+  opcoesDaFicha: undefined as unknown,
   situacao: {} as Record<string, unknown>,
   chamada: { aviso: null, dispensarAviso: vi.fn(), entrar: vi.fn(), voltarAAntessala: vi.fn(), sair: vi.fn(), ligarCamera: vi.fn(), ligarMicrofone: vi.fn(), compartilharTela: vi.fn(), pararDeCompartilhar: vi.fn() },
   aparelhos: {} as Record<string, unknown>,
@@ -32,7 +33,7 @@ vi.mock("@/lib/trpc", () => ({
   trpc: {
     salaDeVideo: {
       estado: { useQuery: (entrada: unknown, opcoes: { enabled: boolean }) => { duble.opcoesDaConsulta.push({ entrada, opcoes }); return duble.consulta; } },
-      entrar: { useMutation: () => ({ mutateAsync: duble.mutateAsync }) },
+      entrar: { useMutation: (opcoes: unknown) => { duble.opcoesDaFicha = opcoes; return { mutateAsync: duble.mutateAsync }; } },
     },
   },
 }));
@@ -101,6 +102,8 @@ describe("quem entra", () => {
     expect(aparelhos).toEqual({ camera: { ligada: true, id: "cam" }, microfone: { ligado: true, id: "mic" } });
     await pedirFicha();
     expect(duble.mutateAsync).toHaveBeenCalledWith({ salaId: SALA.id });
+    // Pausada sem internet, a ficha cancelada seria pedida quando a rede voltasse.
+    expect(duble.opcoesDaFicha).toEqual({ networkMode: "always" });
   });
 
   it("o aparelho desligado ou que falhou entra desligado; o que ainda está abrindo, ligado", () => {
@@ -189,6 +192,8 @@ describe("antes da chamada", () => {
     responder({ data: DA_DONA });
     abrir();
     expect(screen.getByRole("status")).toHaveTextContent("Há uma gravação ou um envio em andamento nesta aba.");
+    // No iPhone, recarregar não pergunta nada: quem avisa é esta frase.
+    expect(screen.getByRole("status")).toHaveTextContent("o que ainda não foi enviado pode se perder");
     expect(duble.aparelhosAtivos).not.toContain(true);
     expect(duble.opcoesDaConsulta.every(({ opcoes }) => !opcoes.enabled)).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Abrir a sala agora" }));

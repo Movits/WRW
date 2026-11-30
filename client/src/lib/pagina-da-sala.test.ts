@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { matchRoute, Router } from "wouter";
+import { useRoute } from "wouter";
 import { renderHook } from "@testing-library/react";
-import { createElement } from "react";
-import { useRouter } from "wouter";
 import { ehPaginaDaSala, rotaDaSala, ROTA_DA_SALA } from "@shared/rotas";
 import { acaoDaPagina } from "./pagina-da-sala";
 
@@ -24,14 +22,24 @@ describe("que caminho é da sala", () => {
   });
 
   it("responde igual ao wouter com a rota do App, em todo caminho parecido", () => {
-    const { result } = renderHook(() => useRouter(), { wrapper: ({ children }) => createElement(Router, null, children) });
-    const doWouter = (caminho: string) => matchRoute(result.current.parser, `${ROTA_DA_SALA}/:id`, caminho)[0];
+    // Pelo endereço de verdade: a decodificação do wouter entra na conta.
+    const doWouter = (caminho: string) => {
+      window.history.replaceState(null, "", caminho);
+      expect(window.location.pathname).toBe(caminho);
+      const { result, unmount } = renderHook(() => useRoute(`${ROTA_DA_SALA}/:id`)[0]);
+      const casou = result.current;
+      unmount();
+      return casou;
+    };
     const caminhos = [
       `/sala/${ID}`, `/sala/${ID}/`, `/SALA/${ID}`, `/Sala/${ID}/`, "/sala/a%2Fb", "/sala/x",
       "/sala", "/sala/", "/sala//", `/sala/${ID}//`, `/sala/${ID}/outra`, `/salas/${ID}`, `/sala-de-video/${ID}`, `/x/sala/${ID}`, "/", "/meetings",
+      // Codificados: o wouter decodifica uma vez, e nunca o %2F; o malformado fica como veio.
+      "/%73ala/x", "/s%61la/x/", "/sala/%E0%A4%A", "/%2573ala/x", "/sala%2Fx", "/%73ala/%E0%A4%A",
     ];
     for (const caminho of caminhos) expect(ehPaginaDaSala(caminho), caminho).toBe(doWouter(caminho));
-    expect(caminhos.filter(ehPaginaDaSala)).toHaveLength(6);
+    window.history.replaceState(null, "", "/");
+    expect(caminhos.filter(ehPaginaDaSala)).toHaveLength(9);
   });
 });
 

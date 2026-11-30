@@ -4705,7 +4705,7 @@
     "voceSaiu": "You left the room.",
     "entrarDeNovo": "Join again",
     "espera": {
-      "texto": "A recording or an upload is in progress in this tab. The room opens by itself when it finishes.",
+      "texto": "A recording or an upload is in progress in this tab. The room opens by itself when it finishes. If you open it now, anything not yet uploaded may be lost.",
       "abrirAgora": "Open the room now"
     },
     "antessala": {

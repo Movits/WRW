@@ -128,12 +128,21 @@ export function rotaDaSala(meetingId: string) {
 
 /**
  * Este caminho é o da página da sala? O servidor (os cabeçalhos) e a tela (a
- * recarga) decidem por aqui. É a mesma conta que o wouter faz com `/sala/:id`:
- * sem diferenciar maiúsculas e com uma barra no fim ou sem ela. Se as duas
- * divergissem, a tela abriria com os cabeçalhos do resto do site
- * (client/src/lib/pagina-da-sala.test.ts confere).
+ * recarga) decidem por aqui, sempre pelo caminho CRU: o `req.path` e o
+ * `location.pathname`. Não passe o caminho do useLocation, que o wouter já
+ * decodificou. É a mesma conta que o wouter faz com `/sala/:id`: decodifica uma
+ * vez (`/%73ala/x` é a sala), não diferencia maiúsculas e aceita uma barra no
+ * fim. Se as duas contas divergissem, a tela abriria com os cabeçalhos do resto
+ * do site; se a carga e a guarda usassem caminhos diferentes, a página
+ * recarregaria sem parar (client/src/lib/pagina-da-sala.test.ts confere).
  */
-export function ehPaginaDaSala(caminho: string): boolean {
+export function ehPaginaDaSala(caminhoCru: string): boolean {
+  let caminho = caminhoCru;
+  try {
+    caminho = decodeURI(caminhoCru);
+  } catch {
+    // Um % malformado: o wouter também fica com o caminho como veio.
+  }
   return /^\/sala\/[^/]+\/?$/i.test(caminho);
 }
 

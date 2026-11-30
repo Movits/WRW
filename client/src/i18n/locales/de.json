@@ -4705,7 +4705,7 @@
     "voceSaiu": "Sie haben den Raum verlassen.",
     "entrarDeNovo": "Erneut beitreten",
     "espera": {
-      "texto": "In diesem Tab läuft gerade eine Aufnahme oder ein Upload. Danach öffnet sich der Raum von selbst.",
+      "texto": "In diesem Tab läuft gerade eine Aufnahme oder ein Upload. Danach öffnet sich der Raum von selbst. Wenn Sie ihn jetzt öffnen, kann verloren gehen, was noch nicht hochgeladen ist.",
       "abrirAgora": "Raum jetzt öffnen"
     },
     "antessala": {

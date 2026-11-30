@@ -2,6 +2,7 @@ import { MutationObserver, QueryClient, QueryClientProvider } from "@tanstack/re
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { liberarTodas, ocupar } from "@/lib/sessao-ocupada";
+import { ehPaginaDaSala } from "@shared/rotas";
 
 /**
  * A guarda da página da sala (V2): recarrega na troca de tela que muda os
@@ -58,6 +59,42 @@ describe("a guarda da página da sala", () => {
     abrir(SALA, true);
     expect(screen.getByText("tela")).toBeInTheDocument();
     expect(duble.recarregar).not.toHaveBeenCalled();
+  });
+
+  it.each(["/%73ala/x", "/s%61la/x/", "/sala/%E0%A4%A", "/%2573ala/x", "/sala%2Fx", "/%73ala/%E0%A4%A"])(
+    "o endereço codificado não vira laço: depois da carga em %s, nada recarrega", caminho => {
+      window.history.replaceState(null, "", caminho);
+      // O que lib/pagina-da-sala.ts calcula ao carregar a página.
+      abrir(caminho, ehPaginaDaSala(window.location.pathname));
+      expect(screen.getByText("tela")).toBeInTheDocument();
+      expect(duble.recarregar).not.toHaveBeenCalled();
+    });
+
+  it("entrar na sala espera a mutação em andamento (o envio de uma foto) e só então recarrega", async () => {
+    abrir("/meetings", false);
+    let responder: () => void = () => undefined;
+    const envio = new MutationObserver(consultas, { mutationFn: () => new Promise<void>(pronto => { responder = pronto; }) });
+    const enviando = envio.mutate();
+    ir(SALA);
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.getByText("carregando")).toBeInTheDocument();
+    expect(duble.recarregar).not.toHaveBeenCalled();
+    await act(async () => { responder(); await enviando; await vi.advanceTimersByTimeAsync(10); });
+    expect(duble.recarregar).toHaveBeenCalledTimes(1);
+  });
+
+  it("a sala que esperava o envio também espera a mutação que veio depois dele", async () => {
+    abrir("/meetings", false);
+    let liberar: () => void = () => undefined;
+    act(() => { liberar = ocupar("enviando"); });
+    ir(SALA);
+    let responder: () => void = () => undefined;
+    const fim = new MutationObserver(consultas, { mutationFn: () => new Promise<void>(pronto => { responder = pronto; }) });
+    const fechando = fim.mutate();
+    await act(async () => { liberar(); await vi.advanceTimersByTimeAsync(LIVRE_ANTES_DE_RECARREGAR_MS * 3); });
+    expect(duble.recarregar).not.toHaveBeenCalled();
+    await act(async () => { responder(); await fechando; await vi.advanceTimersByTimeAsync(LIVRE_ANTES_DE_RECARREGAR_MS + 10); });
+    expect(duble.recarregar).toHaveBeenCalledTimes(1);
   });
 
   it("sair da sala pelo menu recarrega; outra sala, não", () => {

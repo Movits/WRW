@@ -34,7 +34,8 @@ Query). Front e API na mesma origem: não há proxy de dev.
   com `avoidEval`, que não pode sair (a CSP não tem `'unsafe-eval'`); nos testes, o SDK é
   sempre um dublê. A página tem cabeçalhos próprios (a CSP e a câmera), que valem pela
   carga: `GuardaDaPaginaDaSala`, no `App.tsx`, recarrega ao entrar e ao sair, menos com a
-  sessão ocupada ou, ao sair, com uma mutação em andamento. Link novo para a sala usa `rotaDaSala` e não precisa recarregar nada.
+  sessão ocupada ou, ao sair, com uma mutação em andamento (a entrada espera as mutações).
+  Link novo para a sala usa `rotaDaSala` e não precisa recarregar nada.
 - **Match na tela:** `pages/IntelligentMatches.tsx` usa funções de `shared/tipo-da-oferta.ts`;
   as regras dos motores estão em `server/CLAUDE.md`.
 - **Código morto conhecido** (não construa sobre ele): `ComponentShowcase` e `AIChatBox`

@@ -4705,7 +4705,7 @@
     "voceSaiu": "Vous avez quitté la salle.",
     "entrarDeNovo": "Entrer à nouveau",
     "espera": {
-      "texto": "Un enregistrement ou un envoi est en cours dans cet onglet. La salle s'ouvrira toute seule à la fin.",
+      "texto": "Un enregistrement ou un envoi est en cours dans cet onglet. La salle s'ouvrira toute seule à la fin. Si vous l'ouvrez maintenant, ce qui n'a pas encore été envoyé peut être perdu.",
       "abrirAgora": "Ouvrir la salle maintenant"
     },
     "antessala": {

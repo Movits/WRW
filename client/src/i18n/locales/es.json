@@ -4705,7 +4705,7 @@
     "voceSaiu": "Saliste de la sala.",
     "entrarDeNovo": "Entrar de nuevo",
     "espera": {
-      "texto": "Hay una grabación o un envío en curso en esta pestaña. Cuando termine, la sala se abre sola.",
+      "texto": "Hay una grabación o un envío en curso en esta pestaña. Cuando termine, la sala se abre sola. Si la abres ahora, lo que aún no se haya enviado puede perderse.",
       "abrirAgora": "Abrir la sala ahora"
     },
     "antessala": {
