@@ -2,6 +2,8 @@ import { descreverErroDeBanco } from "./banco-indisponivel";
 import { limparGravacoesVencidas, tirarOPrazoDosArquivosDeAntes, VarreduraInterrompida, type ResultadoDaVarredura } from "./meeting-service";
 import { esvaziarLixeiraVencida } from "./lixeira-de-reunioes";
 import { createAuditLog } from "./security";
+import { exigirDb } from "./db";
+import { apagarRegistrosDeAcessoVencidos } from "./registros-de-acesso";
 
 /**
  * O laço que tira do bucket o áudio e os arquivos das reuniões que a dona (ou a
@@ -111,11 +113,26 @@ async function passadaDoPrazoAntigo(): Promise<void> {
   }
 }
 
+/**
+ * Os registros de acesso das contas excluídas que passaram dos 6 meses
+ * (Marco Civil, art. 15; server/registros-de-acesso.ts): nunca lança; o erro
+ * vai para o log, e a passada seguinte tenta de novo.
+ */
+async function passadaDosRegistrosDeAcesso(origem: Origem): Promise<void> {
+  try {
+    const apagados = await apagarRegistrosDeAcessoVencidos(await exigirDb());
+    if (apagados > 0) console.warn(`[${origem}] Registros de acesso de contas excluídas com mais de 6 meses: ${apagados} apagados.`);
+  } catch (erro) {
+    console.error(`[${origem}] Não foi possível apagar os registros de acesso vencidos:`, descreverErroDeBanco(erro));
+  }
+}
+
 async function umaPassada(origem: Origem): Promise<ResultadoDaVarredura | null> {
   try {
     return await passadaDoAudio(origem);
   } finally {
     await passadaDaLixeira(origem);
+    await passadaDosRegistrosDeAcesso(origem);
   }
 }
 
