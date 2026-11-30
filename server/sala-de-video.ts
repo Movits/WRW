@@ -21,7 +21,8 @@ import {
 /**
  * A sala de vídeo da reunião, o servidor (V1 do estudo
  * docs/arquitetura/sala-de-video.md; decisão do Roberto de 24/11/2026). A tela
- * é a V2; o convite e a entrada pela tela, a V3; a gravação, a V4.
+ * é a V2 (client/src/pages/SalaDeVideo.tsx); o convite e a entrada de quem não
+ * é a dona, a V3; a gravação, a V4.
  *
  * Quem faz o quê:
  * - **abre** a sala só a dona da reunião, e só se for Prata ou acima (silver,
@@ -43,8 +44,8 @@ import {
  *
  * O que vai ao Daily: o nome da sala (aleatório), o nome da pessoa (o da conta
  * ou o que o visitante digitou) e o id da presença como identificador. Nunca o
- * users.id, o e-mail, o telefone ou o título da reunião. Sem compartilhar a
- * tela na V1 (decisão vetável, ver o estudo).
+ * users.id, o e-mail, o telefone ou o título da reunião. Quem está na sala pode
+ * compartilhar a tela, "como no Meet" (decisão do Roberto de 26/11/2026).
  *
  * Banco fora do ar é erro: nada aqui devolve vazio no lugar do banco. A única
  * falha engolida é a do aviso de 80% no sino, depois de a sala já estar criada

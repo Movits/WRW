@@ -18,7 +18,7 @@ import { redirecionarAoDominio } from "./redirecionar-ao-dominio";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
-import { montarDiretivasCsp } from "./csp";
+import { cspPorPagina, securityHeadersMiddleware } from "./cabecalhos-de-seguranca";
 import { autenticarCron } from "./cron";
 import { cleanupExpiredSessions, createAuditLog } from "../security";
 import { corpoGrandeParaUploads } from "./corpo-grande-para-uploads";
@@ -62,23 +62,6 @@ const apiLimiter = criarLimiteDaApi();
 // ============================================================
 // MIDDLEWARE DE SEGURANÇA ADICIONAL
 // ============================================================
-
-// Remove headers que revelam tecnologia usada
-function securityHeadersMiddleware(_req: Request, res: Response, next: NextFunction) {
-  res.removeHeader("X-Powered-By");
-  // Impede que a página seja carregada em iframes (proteção adicional ao helmet)
-  res.setHeader("X-Frame-Options", "DENY");
-  // Força HTTPS por 1 ano (HSTS)
-  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
-  // Impede MIME sniffing
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  // Controla informações de referrer
-  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  // O microfone é necessário exclusivamente para a gravação privada de reuniões.
-  // "self" impede concessão a iframes ou a origens externas; câmera e demais APIs seguem bloqueadas.
-  res.setHeader("Permissions-Policy", "camera=(), microphone=(self), geolocation=(), payment=()");
-  next();
-}
 
 // Middleware anti-scan: bloqueia user-agents de scanners conhecidos
 function antiScanMiddleware(req: Request, res: Response, next: NextFunction) {
@@ -167,16 +150,11 @@ async function startServer() {
   // (FRONTEND_URL). A API fica onde está (ver redirecionar-ao-dominio.ts).
   app.use(redirecionarAoDominio);
 
-  // V-05: Headers de segurança HTTP via Helmet (CSP rigoroso). As diretivas
-  // vivem em csp.ts; o script-src só afrouxa quando o Vite roda em middleware
-  // (a mesma condição que escolhe setupVite lá embaixo). Sem NODE_ENV, ou em
-  // produção, os arquivos estáticos de dist/public recebem a política estrita.
+  // V-05: Headers de segurança HTTP via Helmet. A CSP (rigorosa) sai do
+  // cspPorPagina, logo abaixo, e não daqui: a da sala de vídeo é diferente.
   app.use(
     helmet({
-      contentSecurityPolicy: {
-        directives: montarDiretivasCsp(process.env.NODE_ENV === "development"),
-        useDefaults: false,
-      },
+      contentSecurityPolicy: false,
       crossOriginEmbedderPolicy: false, // Necessário para Vite HMR
       crossOriginOpenerPolicy: { policy: "same-origin" },
       crossOriginResourcePolicy: { policy: "same-origin" },
@@ -192,11 +170,19 @@ async function startServer() {
     })
   );
 
+  // A CSP de cada página. As diretivas vivem em csp.ts; o script-src só afrouxa
+  // quando o Vite roda em middleware (a mesma condição que escolhe setupVite lá
+  // embaixo) e, na sala de vídeo (/sala/{id}), só para o código do Daily. Sem
+  // NODE_ENV, ou em produção, os arquivos estáticos de dist/public recebem a
+  // política estrita.
+  app.use(cspPorPagina(process.env.NODE_ENV === "development"));
+
   // Gzip nas respostas. O Render não comprime no proxy: sem isto, os ~900 KB
   // de JS+CSS viajavam crus para cada visitante.
   app.use(compression());
 
-  // Headers de segurança adicionais
+  // Headers de segurança adicionais; a câmera só na página da sala de vídeo
+  // (server/_core/cabecalhos-de-seguranca.ts).
   app.use(securityHeadersMiddleware);
 
   // Anti-scan middleware

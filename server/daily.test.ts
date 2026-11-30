@@ -60,7 +60,7 @@ describe("a configuração (sem as duas variáveis, a sala some)", () => {
 });
 
 describe("criar a sala", () => {
-  it("privada, em São Paulo, com o fim em segundos, quem está dentro saindo no fim, 8 pessoas, sem tela, chat nem gravação no Daily", async () => {
+  it("privada, em São Paulo, com o fim em segundos, quem está dentro saindo no fim, 8 pessoas, com a tela compartilhada (26/11), sem chat nem gravação no Daily", async () => {
     const { busca, pedidos } = dubleDoFetch([{ status: 200, json: { id: "id-1", name: "sala-abc", privacy: "private", url: "https://marquesa.daily.co/sala-abc" } }]);
     const cliente = criarClienteDoDaily(CONFIGURACAO, busca);
     const expiraEm = 1_795_700_000_123;
@@ -76,7 +76,7 @@ describe("criar a sala", () => {
       privacy: "private",
       properties: {
         exp: 1_795_700_000, eject_at_room_exp: true, max_participants: 8, geo: "sa-east-1",
-        enable_screenshare: false, enable_chat: false, enable_knocking: false,
+        enable_screenshare: true, enable_chat: false, enable_knocking: false,
       },
     });
     expect(REGIAO_DA_SALA).toBe("sa-east-1");
@@ -114,7 +114,7 @@ describe("criar a sala", () => {
 });
 
 describe("a ficha de entrada", () => {
-  it("o nome, o id opaco da presença, o papel de dona e a validade em segundos; sem compartilhar a tela", async () => {
+  it("o nome, o id opaco da presença, o papel de dona e a validade em segundos; pode compartilhar a tela", async () => {
     const { busca, pedidos } = dubleDoFetch([{ status: 200, json: { token: "ficha-1" } }]);
     const ficha = await criarClienteDoDaily(CONFIGURACAO, busca).emitirFicha({
       sala: "sala-abc", nome: "Ana", idDaPessoa: "11111111-2222-4333-8444-555555555555", dona: true, expiraEm: 1_795_700_600_999,
@@ -123,7 +123,7 @@ describe("a ficha de entrada", () => {
     expect(pedidos[0].url).toBe("https://api.daily.co/v1/meeting-tokens");
     expect(JSON.parse(pedidos[0].body!)).toEqual({
       properties: {
-        room_name: "sala-abc", user_name: "Ana", user_id: "11111111-2222-4333-8444-555555555555", is_owner: true, exp: 1_795_700_600, enable_screenshare: false,
+        room_name: "sala-abc", user_name: "Ana", user_id: "11111111-2222-4333-8444-555555555555", is_owner: true, exp: 1_795_700_600, enable_screenshare: true,
       },
     });
   });
@@ -134,6 +134,8 @@ describe("a ficha de entrada", () => {
     const propriedades = JSON.parse(pedidos[0].body!).properties;
     expect(propriedades).not.toHaveProperty("user_name");
     expect(propriedades.is_owner).toBe(false);
+    // "Como no Meet" (decisão de 26/11): quem está na sala compartilha a tela, não só a dona.
+    expect(propriedades.enable_screenshare).toBe(true);
   });
 
   it("o identificador acima de 36 caracteres (o teto do Daily) é recusado antes de sair", async () => {

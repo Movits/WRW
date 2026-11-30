@@ -121,14 +121,18 @@ export type ClienteDoDaily = {
   /**
    * Cria a sala privada (só entra quem tem ficha), no servidor de São Paulo, com
    * o fim em `expiraEm` (quem estiver dentro sai no fim) e o teto de pessoas.
-   * Sem compartilhar a tela, sem chat e sem gravação no Daily: a V1 não tem
-   * nenhum dos três (a gravação é a do aparelho da dona, na V4).
+   * Quem está na sala pode compartilhar a tela (decisão do Roberto de
+   * 26/11/2026; a tela conta como vídeo no preço, e o orçamento já usa esse
+   * preço). Sem chat e sem gravação no Daily (a gravação é a do aparelho da
+   * dona, na V4).
    */
   criarSala(opcoes: { nome: string; expiraEm: number; pessoasMax: number }): Promise<{ nome: string; url: string }>;
   /**
    * A ficha de entrada de uma pessoa: o nome que aparece na sala, o
    * identificador opaco (o id da presença, até 36 caracteres) e, para a dona, o
-   * papel de dona da sala. Vale até `expiraEm`.
+   * papel de dona da sala. Vale até `expiraEm`. Toda ficha pode compartilhar a
+   * tela, a do visitante também: para tirar de alguém, é aqui (o Daily obedece
+   * ao valor da ficha e ao da sala, e qualquer um dos dois desliga).
    */
   emitirFicha(opcoes: { sala: string; nome: string; idDaPessoa: string; dona: boolean; expiraEm: number }): Promise<string>;
   /** Apaga a sala: quem está dentro sai na hora. A sala que já não existe conta como apagada. */
@@ -177,7 +181,7 @@ export function criarClienteDoDaily(configuracao: ConfiguracaoDoDaily, busca: Bu
           eject_at_room_exp: true,
           max_participants: pessoasMax,
           geo: REGIAO_DA_SALA,
-          enable_screenshare: false,
+          enable_screenshare: true,
           enable_chat: false,
           enable_knocking: false,
         },
@@ -196,7 +200,7 @@ export function criarClienteDoDaily(configuracao: ConfiguracaoDoDaily, busca: Bu
           user_id: idDaPessoa,
           is_owner: dona,
           exp: emSegundos(expiraEm),
-          enable_screenshare: false,
+          enable_screenshare: true,
         },
       });
       if (typeof resposta.token !== "string" || !resposta.token) throw new FalhaDoDaily("o Daily não devolveu a ficha");

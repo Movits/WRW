@@ -4693,6 +4693,95 @@
     "errDueInvalid": "截止日期不是有效日期。",
     "errAgendaNotFound": "此已安排的会议已不存在。请刷新页面。"
   },
+  "salaDeVideo": {
+    "titulo": "视频会议室",
+    "fechaAs": "会议室开放至 {{hora}}。",
+    "fechaLogo": "时间快到了：会议室只开放至 {{hora}}。",
+    "carregando": "正在加载会议室…",
+    "naoAberta": "本次会议的视频会议室尚未打开。",
+    "conferirDeNovo": "再次查看",
+    "voltarParaAReuniao": "返回会议",
+    "semSuporte": "此浏览器不支持视频通话。请使用最新版本的 Chrome、Edge、Firefox 或 Safari 打开会议室。",
+    "voceSaiu": "您已离开会议室。",
+    "entrarDeNovo": "重新进入",
+    "espera": {
+      "texto": "此标签页正在录音或上传。完成后，会议室会自动打开。",
+      "abrirAgora": "立即打开会议室"
+    },
+    "antessala": {
+      "titulo": "进入之前",
+      "ajuda": "请测试摄像头和麦克风。在您进入之前，没有人能看到或听到您。",
+      "previa": "您的摄像头预览",
+      "abrindoCamera": "正在打开摄像头…",
+      "cameraDesligada": "摄像头已关闭",
+      "entrando": "正在进入会议室…",
+      "camera": "摄像头",
+      "microfone": "麦克风",
+      "cameraNumero": "摄像头 {{n}}",
+      "microfoneNumero": "麦克风 {{n}}",
+      "escolher": "请选择设备",
+      "semLista": "没有可选择的设备",
+      "testeDoMicrofone": "请说句话：麦克风收到您的声音时，音量条会动。",
+      "entrar": "进入会议室",
+      "cancelar": "取消"
+    },
+    "aparelhos": {
+      "cameraBloqueada": "摄像头已被阻止。请在浏览器设置中允许此网站使用摄像头，然后重试。",
+      "cameraAusente": "未检测到摄像头。您仍然可以在没有视频的情况下进入。",
+      "cameraEmUso": "摄像头未能打开。可能有其他程序正在使用它：请关闭该程序后重试。",
+      "cameraErro": "无法打开摄像头。您仍然可以在没有视频的情况下进入。",
+      "cameraDeNovo": "重试摄像头",
+      "microfoneBloqueado": "麦克风已被阻止。请在浏览器设置中允许此网站使用麦克风，然后重试。",
+      "microfoneAusente": "未检测到麦克风。您可以进入观看和收听，但无法发言。",
+      "microfoneEmUso": "麦克风未能打开。可能有其他程序正在使用它：请关闭该程序后重试。",
+      "microfoneErro": "无法打开麦克风。您可以进入观看和收听，但无法发言。",
+      "microfoneDeNovo": "重试麦克风"
+    },
+    "controles": {
+      "grupo": "通话控制",
+      "ligarMicrofone": "打开麦克风",
+      "desligarMicrofone": "关闭麦克风",
+      "ligarCamera": "打开摄像头",
+      "desligarCamera": "关闭摄像头",
+      "compartilharTela": "共享屏幕",
+      "pararDeCompartilhar": "停止共享",
+      "sair": "离开会议室",
+      "ativarSom": "打开声音",
+      "fecharAviso": "关闭提示"
+    },
+    "pessoas": {
+      "lista": "会议室中的人",
+      "voce": "您",
+      "voceComNome": "{{nome}}（您）",
+      "semNome": "参与者",
+      "microfoneDesligado": "麦克风已关闭",
+      "telaDe": "{{nome}} 的屏幕",
+      "suaTela": "您正在向会议室共享屏幕。",
+      "somenteVoce": "目前会议室里只有您。"
+    },
+    "estados": {
+      "reconectando": "连接已断开。正在重新连接…",
+      "somBloqueado": "浏览器阻止了会议室的声音。",
+      "telaFalhou": "无法共享屏幕。请在电脑设置中检查浏览器是否有录制屏幕的权限。",
+      "aparelhoFalhou": "摄像头或麦克风未能打开。请检查浏览器权限，并确认没有其他程序正在使用该设备。",
+      "conexaoPerdida": "无法连接会议室。请检查网络连接后重试。",
+      "chamadaFalhou": "视频通话出错。请重新进入。"
+    },
+    "erros": {
+      "indisponivel": "视频会议室尚未开放。",
+      "soPrataOuAcima": "只有银牌及以上级别的账户才能打开视频会议室。",
+      "reuniaoNaoEncontrada": "未找到该会议。",
+      "salaNaoEncontrada": "未找到该会议室。",
+      "salaEncerrada": "该会议室已关闭。",
+      "salaCheia": "会议室已满。请等有人离开后再试。",
+      "orcamentoEsgotado": "视频会议室已达到本月上限。下个月可以打开新的会议室。",
+      "avisoPedido": "要进入会议室，请接受录音告知。",
+      "linkInvalido": "此链接已失效。请向邀请您的人索取新链接。",
+      "nomeInvalido": "请只填写您的姓名，不要填写邮箱或电话。",
+      "muitosPedidos": "短时间内尝试次数过多。请等几分钟后再试。",
+      "fornecedorFalhou": "视频服务没有响应。请稍后再试。"
+    }
+  },
   "pushNoCelular": {
     "reuniaoPronta": "您的会议已就绪",
     "reuniaoProntaSemResumo": "您的会议已就绪，但没有摘要",

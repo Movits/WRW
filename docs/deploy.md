@@ -389,10 +389,11 @@ dentro de WebView.
 
 ### Só para a sala de vídeo (opcional)
 
-A sala de vídeo da reunião (V1 do estudo `docs/arquitetura/sala-de-video.md`;
-`server/sala-de-video.ts` e `server/daily.ts`), sobre o Daily, com o vídeo no servidor
-de São Paulo. Só existe com as duas primeiras variáveis; sem elas, a sala some da tela e
-todo procedimento de `salaDeVideo` recusa com `SALA_INDISPONIVEL`. A conta no Daily ainda
+A sala de vídeo da reunião (V1 e V2 do estudo `docs/arquitetura/sala-de-video.md`;
+`server/sala-de-video.ts`, `server/daily.ts` e a página `/sala/{id da reunião}`), sobre o
+Daily, com o vídeo no servidor de São Paulo. Só existe com as duas primeiras variáveis; sem
+elas, a página diz que a sala ainda não está disponível e todo procedimento de
+`salaDeVideo` recusa com `SALA_INDISPONIVEL`. A conta no Daily ainda
 não existe (decisão pendente no estudo: quem cria, em qual cartão e quem aceita o DPA).
 
 | Variável | Para quê | Valor |
@@ -413,9 +414,16 @@ por 120 minutos, cerca de 23 salas por mês), aberta ou fechada.
 0,004), mudada por PR quando o orçamento mudar. Sala nova que passaria do teto do mês é
 recusada; aos 80%, a presidência recebe um aviso no sino.
 
-**A conferir com a conta de verdade** (a V1 se testa com a API dublada): `max_participants`
-é de plano pago no Daily (exige o cartão), a unidade do cabeçalho `X-Webhook-Timestamp`
-(o código aceita segundos ou milissegundos) e a assinatura sobre o corpo cru.
+**Os cabeçalhos da página da sala** (V2, `server/_core/cabecalhos-de-seguranca.ts`): só em
+`/sala/{id}`, o `script-src` aceita `https://c.daily.co`, `https://c.dailywebrtc.com` e
+`https://c.dailywebrtc.net` (o código da chamada, que o SDK baixa do Daily), e o
+`Permissions-Policy` libera a câmera. No resto do site nada muda, e o exame de produção
+segue conferindo `script-src 'self'` na página inicial. Sem variável nem ajuste no Render.
+
+**A conferir com a conta de verdade** (a V1 e a V2 se testam com o Daily dublado):
+`max_participants` é de plano pago no Daily (exige o cartão), a unidade do cabeçalho
+`X-Webhook-Timestamp` (o código aceita segundos ou milissegundos), a assinatura sobre o
+corpo cru e, numa chamada inteira, a CSP da sala, sem bloqueio no console do navegador.
 
 ### Só para o exame de produção
 

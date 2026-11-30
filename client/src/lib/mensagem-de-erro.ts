@@ -34,6 +34,7 @@ import { RECUSAS_DO_PERFIL_DE_VOZ } from "@shared/perfil-de-voz";
 import { RECUSAS_DA_EQUIPE } from "@shared/espacos-de-equipe";
 import { RECUSAS_DOS_MODELOS } from "@shared/modelos-de-resumo";
 import { RECUSAS_DO_MAPA } from "@shared/mapa-mental-edicao";
+import { RECUSAS_DA_SALA } from "@shared/sala-de-video";
 import {
   MENSAGEM_RESUMO_POR_EMAIL_DEMAIS,
   MENSAGEM_RESUMO_POR_EMAIL_EMAIL_INVALIDO,
@@ -221,6 +222,19 @@ const CHAVE_POR_MENSAGEM_DO_SERVIDOR: Record<string, string> = {
   [RECUSAS_DO_MAPA.forma]: "meetings.mindMap.edit.errorShape",
   [RECUSAS_DO_MAPA.edicoesDemais]: "meetings.mindMap.edit.errorTooManyEdits",
   [RECUSAS_DO_MAPA.refazeresDemais]: "meetings.mindMap.edit.errorTooManyRedos",
+  // A sala de vídeo (V2): os códigos de shared/sala-de-video.ts.
+  [RECUSAS_DA_SALA.indisponivel]: "salaDeVideo.erros.indisponivel",
+  [RECUSAS_DA_SALA.soPrataOuAcima]: "salaDeVideo.erros.soPrataOuAcima",
+  [RECUSAS_DA_SALA.reuniaoNaoEncontrada]: "salaDeVideo.erros.reuniaoNaoEncontrada",
+  [RECUSAS_DA_SALA.salaNaoEncontrada]: "salaDeVideo.erros.salaNaoEncontrada",
+  [RECUSAS_DA_SALA.salaEncerrada]: "salaDeVideo.erros.salaEncerrada",
+  [RECUSAS_DA_SALA.salaCheia]: "salaDeVideo.erros.salaCheia",
+  [RECUSAS_DA_SALA.orcamentoEsgotado]: "salaDeVideo.erros.orcamentoEsgotado",
+  [RECUSAS_DA_SALA.avisoPedido]: "salaDeVideo.erros.avisoPedido",
+  [RECUSAS_DA_SALA.linkInvalido]: "salaDeVideo.erros.linkInvalido",
+  [RECUSAS_DA_SALA.nomeInvalido]: "salaDeVideo.erros.nomeInvalido",
+  [RECUSAS_DA_SALA.muitosPedidos]: "salaDeVideo.erros.muitosPedidos",
+  [RECUSAS_DA_SALA.fornecedorFalhou]: "salaDeVideo.erros.fornecedorFalhou",
 };
 
 /**
