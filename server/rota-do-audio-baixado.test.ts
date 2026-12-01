@@ -26,7 +26,7 @@ const { cabecalhoDoAnexo, prazoTotalDoDownload, registrarRotaDoAudioBaixado } = 
 const { criarBalcaoDoAudio } = await import("./baixar-audio-da-reuniao");
 const { BancoIndisponivel } = await import("./banco-indisponivel");
 const { ROTA_DO_AUDIO_BAIXADO } = await import("@shared/baixar-audio");
-const { converterPartes } = await import("./conversao-do-audio");
+const { converterPartes, TETO_DO_ARQUIVO_SEGUNDOS } = await import("./conversao-do-audio");
 const { ObjetoAusenteNoStorageError } = await import("./storage");
 
 const autenticar = vi.fn();
@@ -244,6 +244,22 @@ describe(`GET ${ROTA_DO_AUDIO_BAIXADO}/{ficha}`, () => {
     expect(console.error).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["fora de ordem, vale a que termina por último", [
+      { inicioMs: 600_000, duracaoMs: 600_000 }, { inicioMs: 0, duracaoMs: 600_000 },
+    ], 1_200],
+    ["com os inícios sobrepostos, vale a soma das partes", [
+      { inicioMs: 0, duracaoMs: 600_000 }, { inicioMs: 0, duracaoMs: 600_000 },
+    ], 1_200],
+    ["com um início absurdo no banco, vale o teto do arquivo", [
+      { inicioMs: 0, duracaoMs: 600_000 }, { inicioMs: 9_000_000_000_000, duracaoMs: 600_000 },
+    ], TETO_DO_ARQUIVO_SEGUNDOS],
+  ] as const)("a duração que define o prazo total: %s", async (_caso, partes, esperado) => {
+    const numero = emitir({ partes: partes.map((parte, seq) => ({ seq, storageKey: CHAVE, mimeType: "audio/webm", ...parte })) });
+    await (await baixar(numero)).arrayBuffer();
+    expect(prazoTotalMs).toHaveBeenCalledWith(esperado);
+  });
+
   it("o download que termina antes do prazo total não é cortado depois", async () => {
     prazoTotalDoTeste = 300;
     const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -264,6 +280,8 @@ describe("prazoTotalDoDownload", () => {
     expect(dozeHoras).toBeGreaterThan(50 * 60_000);
     expect(dozeHoras).toBeLessThan(60 * 60_000);
     expect(prazoTotalDoDownload(7_200)).toBeGreaterThan(prazoTotalDoDownload(3_600));
+    // O maior prazo cabe no setTimeout, que acima disto dispara na hora.
+    expect(prazoTotalDoDownload(TETO_DO_ARQUIVO_SEGUNDOS)).toBeLessThan(2 ** 31 - 1);
   });
 });
 

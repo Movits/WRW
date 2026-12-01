@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 
 process.env.JWT_SECRET ??= "jwt-secret-somente-para-testes";
 
-const { comPrazo, destinatariasDoPedido, hashDoEmail, linkDaReuniao, PRAZO_DA_RESEND_MS, reuniaoSemGravacao, separarPeloQueJaHa, voltamDeForaDaJanela } = await import("./resumo-por-email");
+const {
+  comPrazo, destinatariasDoPedido, hashDoEmail, jaContaNaJanela, juncaoApagouUmResumo, linkDaReuniao, PRAZO_DA_RESEND_MS, reenvioQueCabe, reuniaoSemGravacao,
+  separarPeloQueJaHa,
+} = await import("./resumo-por-email");
 type LinhaQueNaoSaiu = import("./resumo-por-email").LinhaQueNaoSaiu;
 const {
   DESTINATARIAS_POR_ENVIO_MAX,
@@ -165,16 +168,37 @@ describe("separarPeloQueJaHa: o pedido novo diante do que não saiu nesta reuni�
 
 // Ressalva da validação da #233 (23/11): o e-mail que volta a sair depois de
 // 24 h não contava no teto, porque o teto contava só as linhas nascidas na janela.
-describe("voltamDeForaDaJanela: as linhas que voltam a sair e já não contam no teto", () => {
+describe("jaContaNaJanela e reenvioQueCabe: o que volta a sair e o teto de 24 h", () => {
   const AGORA = 1_800_000_000_000;
-  it("conta só as que nasceram antes da janela de 24 h; as da janela já contam", () => {
-    expect(voltamDeForaDaJanela([], AGORA)).toBe(0);
-    expect(voltamDeForaDaJanela([
-      { createdAt: AGORA - 60_000 },
-      { createdAt: AGORA - JANELA_DOS_TETOS_MS + 1 },
-      { createdAt: AGORA - JANELA_DOS_TETOS_MS },
-      { createdAt: AGORA - 3 * JANELA_DOS_TETOS_MS },
-    ], AGORA)).toBe(2);
+  const ANTES = AGORA - JANELA_DOS_TETOS_MS;
+  const linha = (id: string, createdAt: number, updatedAt = createdAt) => ({ id, createdAt, updatedAt });
+
+  it("a linha conta se nasceu ou foi tentada nas últimas 24 h; no limite exato, não conta mais", () => {
+    expect(jaContaNaJanela(linha("nova", AGORA - 60_000), AGORA)).toBe(true);
+    expect(jaContaNaJanela(linha("quase", ANTES + 1), AGORA)).toBe(true);
+    expect(jaContaNaJanela(linha("limite", ANTES), AGORA)).toBe(false);
+    expect(jaContaNaJanela(linha("velha", ANTES - JANELA_DOS_TETOS_MS), AGORA)).toBe(false);
+    // Antiga, mas tentada há pouco: já contou nessa tentativa e não conta de novo.
+    expect(jaContaNaJanela(linha("tentada", ANTES - JANELA_DOS_TETOS_MS, AGORA - 60_000), AGORA)).toBe(true);
+  });
+
+  it("as que já contam saem sempre, mesmo sem vaga; das outras, saem as que couberem, na ordem recebida", () => {
+    const linhas = [linha("velha-1", ANTES - 3), linha("velha-2", ANTES - 2), linha("velha-3", ANTES - 1), linha("de-hoje", AGORA - 60_000)];
+    const ids = (vagas: number) => reenvioQueCabe(linhas, vagas, AGORA).map(l => l.id);
+    expect(ids(-2)).toEqual(["de-hoje"]);
+    expect(ids(0)).toEqual(["de-hoje"]);
+    expect(ids(2)).toEqual(["velha-1", "velha-2", "de-hoje"]);
+    expect(ids(10)).toEqual(["velha-1", "velha-2", "velha-3", "de-hoje"]);
+    expect(reenvioQueCabe(linhas.slice(0, 3), 0, AGORA)).toEqual([]);
+  });
+});
+
+describe("juncaoApagouUmResumo: a auditoria da junção e o envio automático", () => {
+  it("só a auditoria que diz que não havia resumo libera o automático; sem o campo, ou ilegível, conta como sim", () => {
+    expect(juncaoApagouUmResumo({ juntadas: ["b"], alvoTinhaResumo: false })).toBe(false);
+    expect(juncaoApagouUmResumo({ juntadas: ["b"], alvoTinhaResumo: true })).toBe(true);
+    expect(juncaoApagouUmResumo({ juntadas: ["b"] })).toBe(true);
+    for (const ilegivel of [null, undefined, "texto", { alvoTinhaResumo: "false" }]) expect(juncaoApagouUmResumo(ilegivel)).toBe(true);
   });
 });
 

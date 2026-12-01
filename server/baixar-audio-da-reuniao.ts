@@ -169,9 +169,11 @@ export const FORMATO_DA_FICHA = /^[A-Za-z0-9_-]{32}$/;
  * Cada dona ocupa no máximo uma vaga, em um destes estados: a reserva (a
  * preparação em curso), a ficha que espera o toque ou o download em curso
  * (ressalva da validação da #230, em 23/11). A ficha que ela não usou dá lugar
- * à da preparação nova, porque a tela só mostra a última; com a reserva ou o
- * download em curso, a recusa é AUDIO_JA_BAIXANDO. Trocar a ficha nunca esbarra
- * no teto da instância: a vaga que sai é a mesma que entra.
+ * à da preparação nova: recusar travaria por 2 min quem fecha o diálogo sem
+ * salvar. Na mesma aba, a tela só mostra a última; com duas abas ou dois
+ * aparelhos, o link da primeira deixa de valer. Com a reserva ou o download em
+ * curso, a recusa é AUDIO_JA_BAIXANDO. Trocar a ficha nunca esbarra no teto da
+ * instância: a vaga que sai é a mesma que entra.
  */
 export function criarBalcaoDoAudio(opcoes: { limite?: number; validadeMs?: number; relogio?: () => number } = {}) {
   const limite = opcoes.limite ?? CONVERSOES_DE_AUDIO_SIMULTANEAS;

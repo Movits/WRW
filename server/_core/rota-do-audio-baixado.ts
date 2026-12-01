@@ -2,7 +2,7 @@ import type { Express, Request, Response } from "express";
 import { ROTA_DO_AUDIO_BAIXADO, TIPO_DO_AUDIO, tamanhoEstimadoDoAudio, type FormatoDoAudio } from "@shared/baixar-audio";
 import { ehErroDeBancoIndisponivel } from "../banco-indisponivel";
 import { balcaoDoAudio, lerParteDoBucket, type BalcaoDoAudio } from "../baixar-audio-da-reuniao";
-import { converterPartes, type ParteDoAudio } from "../conversao-do-audio";
+import { converterPartes, TETO_DO_ARQUIVO_SEGUNDOS, type ParteDoAudio } from "../conversao-do-audio";
 import { sdk } from "./sdk";
 
 /**
@@ -52,10 +52,16 @@ export function prazoTotalDoDownload(duracaoSegundos: number): number {
   return FOLGA_DO_PRAZO_TOTAL_MS + Math.ceil(tamanhoEstimadoDoAudio(duracaoSegundos) / VELOCIDADE_MINIMA_DO_DOWNLOAD_BYTES_POR_SEGUNDO) * 1000;
 }
 
-/** Do começo ao fim da última parte, no tempo do player (o mesmo da preparação). */
+/**
+ * A duração do arquivo, para o prazo: o fim da parte que termina por último, no
+ * tempo do player, ou a soma das partes, se for maior. Nunca passa do teto do
+ * arquivo: um início de parte errado no banco daria um prazo de horas, e acima
+ * de 2^31-1 ms o setTimeout dispara na hora e cortaria o download no começo.
+ */
 function duracaoDasPartesSegundos(partes: ParteDoAudio[]): number {
-  const ultima = partes[partes.length - 1];
-  return ultima ? Math.round((ultima.inicioMs + ultima.duracaoMs) / 1000) : 0;
+  const fim = partes.reduce((maior, parte) => Math.max(maior, parte.inicioMs + parte.duracaoMs), 0);
+  const soma = partes.reduce((total, parte) => total + parte.duracaoMs, 0);
+  return Math.min(Math.round(Math.max(fim, soma) / 1000), TETO_DO_ARQUIVO_SEGUNDOS);
 }
 
 /**
