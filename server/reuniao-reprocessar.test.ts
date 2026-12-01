@@ -44,6 +44,8 @@ type Operacao = Predicado & {
   noDuplicado?: Predicado;
   ordenada?: boolean;
   ordem?: string;
+  // A trava pedida na leitura (`.for("update")`); ausente na leitura comum.
+  trava?: string;
 };
 
 const estado = {
@@ -89,10 +91,12 @@ vi.mock("./db", () => ({
           if (operacao.ordem) gravacoes.sort((a, b) => (Number(a.createdAt) - Number(b.createdAt)) * sentido);
           return gravacoes;
         }
+        if (tabela === schema.networkSugestoes) return [{ id: PENDENCIA }];
         return [];
       };
       const consulta = {
         limit: async () => linhas(),
+        for: (trava: string) => { operacao.trava = trava; return consulta; },
         orderBy: (ordem: SQL) => { operacao.ordenada = true; operacao.ordem = renderizar(ordem).sql; return consulta; },
         then: (resolver: (valor: unknown) => unknown) => resolver(linhas()),
       };
@@ -195,6 +199,12 @@ const gravacaoGuardada = (extra: Record<string, unknown> = {}) => ({
 
 const REUNIAO_DA_DONA = { sql: "(`meetings`.`id` = ? and `meetings`.`owner_id` = ?)", params: [REUNIAO, DONA] };
 const daReuniaoDaDona = (tabela: string) => ({ sql: `(\`${tabela}\`.\`meeting_id\` = ? and \`${tabela}\`.\`owner_id\` = ?)`, params: [REUNIAO, DONA] });
+// A pendência da reunião sai pela chave, com a reunião e a dona repetidas no WHERE.
+const PENDENCIA = "pendencia-1";
+const PENDENCIA_DA_REUNIAO = {
+  sql: "(`network_sugestoes`.`id` = ? and (`network_sugestoes`.`meeting_id` = ? and `network_sugestoes`.`owner_id` = ?))",
+  params: [PENDENCIA, REUNIAO, DONA],
+};
 const soPredicado = ({ sql, params }: Predicado) => ({ sql, params });
 const de = (tipo: Operacao["tipo"], tabela?: unknown) => estado.operacoes.filter(o => o.tipo === tipo && (tabela === undefined || o.tabela === tabela));
 const primeira = (filtro: (o: Operacao) => boolean) => estado.operacoes.findIndex(filtro);
@@ -381,7 +391,9 @@ describe("reprocessar — com o áudio guardado", () => {
     expect(primeira(o => o.tipo === "delete")).toBeGreaterThan(ultimaChamadaDeIA);
     expect(primeira(o => o.tipo === "insert")).toBeGreaterThan(ultima(o => o.tipo === "delete"));
     expect(de("delete").map(o => o.tabela)).toEqual(derivadas());
-    expect(de("delete").map(soPredicado)).toEqual(TABELAS_DERIVADAS.map(daReuniaoDaDona));
+    expect(de("delete").map(soPredicado)).toEqual(TABELAS_DERIVADAS.map(tabela => (tabela === "network_sugestoes" ? PENDENCIA_DA_REUNIAO : daReuniaoDaDona(tabela))));
+    const [leituraDasPendencias] = de("select", schema.networkSugestoes);
+    expect({ ...soPredicado(leituraDasPendencias), trava: leituraDasPendencias.trava }).toEqual({ ...daReuniaoDaDona("network_sugestoes"), trava: "update" });
   });
 
   it("promove a 'ready' só com a ficha da tomada; a transcrição nova leva a duração MEDIDA nos bytes, não a guardada na gravação", async () => {

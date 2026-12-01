@@ -1468,10 +1468,29 @@ export function pendenciasDaPessoaNaReuniao(pessoa: {
  * identificação do contato (identificacaoDoContato), reabrindo "Chocolate da
  * Cacau Tupinã" no completar por texto ou voz. As que levam trecho (Tenho e
  * Preciso) saem: o trecho é a transcrição.
+ *
+ * Cada linha muda pela chave, com a reunião e a dona repetidas no WHERE. O
+ * UPDATE pela condição percorria a faixa (dona, contato não nulo) e travava,
+ * no fim dela, a linha seguinte do índice e a chave dessa linha, que são de
+ * OUTRA dona; o DELETE pela condição varria a tabela quando a dona tinha quase
+ * todas as linhas. Quem apagava a linha da outra dona trava na ordem oposta
+ * (a chave, depois o índice): deadlock (reproduzido em 01/12/2026, com o erro
+ * que derrubou o CI na limpeza da lixeira).
+ *
+ * Os ids saem de uma leitura COM trava, e não da leitura comum das filas:
+ * dentro de uma transação (a junção), a comum lê o retrato da primeira leitura
+ * e deixaria para trás a pendência gravada depois dela, com o trecho da
+ * transcrição. Pela igualdade de dona e reunião, essa trava não prende a linha
+ * da vizinha; pode segurar até o fim da transação um INSERT no vão ao lado.
  */
 export async function apagarPendenciasDaReuniao(db: BancoOuTransacao, ownerId: string, meetingId: string) {
   const daReuniao = and(eq(networkSugestoes.meetingId, meetingId), eq(networkSugestoes.ownerId, ownerId));
-  await db.update(networkSugestoes).set({ meetingId: null, meetingSuggestionId: null, updatedAt: Date.now() })
-    .where(and(daReuniao, isNotNull(networkSugestoes.contactId), isNull(networkSugestoes.trecho)));
-  await db.delete(networkSugestoes).where(daReuniao);
+  const linhas = await db.select({ id: networkSugestoes.id }).from(networkSugestoes).where(daReuniao).for("update");
+  for (const { id } of linhas) {
+    const aLinha = and(eq(networkSugestoes.id, id), daReuniao);
+    await db.update(networkSugestoes).set({ meetingId: null, meetingSuggestionId: null, updatedAt: Date.now() })
+      .where(and(aLinha, isNotNull(networkSugestoes.contactId), isNull(networkSugestoes.trecho)));
+    // A que o UPDATE soltou já não é da reunião, e este DELETE não a alcança.
+    await db.delete(networkSugestoes).where(aLinha);
+  }
 }
