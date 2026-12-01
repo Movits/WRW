@@ -11,7 +11,7 @@ import { PRAZO_DE_ARREPENDIMENTO_MS } from "@shared/exclusao-de-conta";
 import { loginUser, MENSAGEM_CONTA_DESATIVADA } from "./auth";
 import { abrirSessao } from "./sessao";
 import {
-  ACAO_CANCELAMENTO, ACAO_EXCLUSAO, ACAO_PEDIDO, RecusaDoPedido, excluirContasVencidas, pedirExclusao,
+  ACAO_CANCELAMENTO, ACAO_EXCLUSAO, ACAO_PEDIDO, RecusaDoPedido, excluirContasVencidas, pedirExclusao, diaDoPedido,
 } from "./exclusao-adiada";
 import { apagarPelaChave } from "./test/apagar-pela-chave";
 
@@ -93,7 +93,8 @@ describe.skipIf(!temBanco)("pedir a exclusão", () => {
     expect(excluiEm).toBe(depois!.exclusaoPedidaEm! + PRAZO_DE_ARREPENDIMENTO_MS);
     expect(await sessoesAtivas(conta.id)).toHaveLength(0);
     const saidas = await (await db()).select().from(saidasDaConta).where(eq(saidasDaConta.comentario, comentario));
-    expect(saidas).toEqual([{ id: expect.any(Number), motivo: "privacidade", comentario, pedidoEm: depois!.exclusaoPedidaEm }]);
+    expect(saidas).toEqual([{ id: expect.any(Number), motivo: "privacidade", comentario, pedidoEm: diaDoPedido(depois!.exclusaoPedidaEm!) }]);
+    expect(saidas[0].pedidoEm).not.toBe(depois!.exclusaoPedidaEm);
     const [registro] = await auditoriaDe(conta.id, ACAO_PEDIDO);
     expect(registro.details).toEqual({ motivo: "privacidade", excluiEm });
   });

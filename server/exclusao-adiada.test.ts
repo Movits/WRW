@@ -17,7 +17,7 @@ vi.mock("./security", async (original) => ({
 import { PRAZO_DE_ARREPENDIMENTO_MS, dentroDoPrazoDeArrependimento, excluiEm } from "@shared/exclusao-de-conta";
 import {
   ACAO_EXCLUSAO, MARCA_EM_EXCLUSAO, TETO_DE_CHAVES_NA_AUDITORIA,
-  excluirContasVencidas, impressaoDaChave, pastaDaChave, podeVoltar,
+  excluirContasVencidas, impressaoDaChave, pastaDaChave, podeVoltar, diaDoPedido,
 } from "./exclusao-adiada";
 
 const AGORA = Date.UTC(2026, 11, 28, 12);
@@ -54,6 +54,14 @@ function bancoDaVarredura(contas: Array<{ id: number; openId: string; email: str
 }
 
 beforeEach(() => { auditoria.length = 0; });
+
+describe("o motivo da saída guarda só o dia", () => {
+  it("pedido_em é o começo do dia (UTC), não o instante que o audit do pedido tem", () => {
+    const instante = Date.UTC(2026, 11, 1, 15, 42, 7, 123);
+    expect(diaDoPedido(instante)).toBe(Date.UTC(2026, 11, 1));
+    expect(diaDoPedido(Date.UTC(2026, 11, 1))).toBe(Date.UTC(2026, 11, 1));
+  });
+});
 
 describe("o prazo de arrependimento", () => {
   it("são 30 dias desde o pedido", () => {

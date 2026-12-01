@@ -59,6 +59,13 @@ export async function impedimentosDaSaida(_db: Db, _conta: { id: number }): Prom
   return [];
 }
 
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+/** O começo do dia (UTC) do pedido: o que `saidas_da_conta.pedido_em` guarda. */
+export function diaDoPedido(agora: number): number {
+  return agora - (agora % DIA_MS);
+}
+
 export type ProvaDoPedido = { ipAddress: string; userAgent: string | null | undefined };
 
 function prova(p: ProvaDoPedido) {
@@ -84,7 +91,8 @@ export async function pedirExclusao(
     }
     await tx.update(sessions).set({ isActive: false }).where(eq(sessions.userId, conta.id));
     const comentario = saida.comentario?.trim() || null;
-    await tx.insert(saidasDaConta).values({ motivo: saida.motivo, comentario, pedidoEm: agora });
+    // Só o dia (UTC): com o instante exato, o pedido_em ligaria o motivo ao audit do pedido, que tem a conta.
+    await tx.insert(saidasDaConta).values({ motivo: saida.motivo, comentario, pedidoEm: diaDoPedido(agora) });
     await tx.insert(auditLogs).values({
       userId: conta.id, action: ACAO_PEDIDO, resource: "conta",
       // Só o motivo (código) e o prazo: o comentário fica em saidas_da_conta, sem a conta.
