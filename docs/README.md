@@ -45,8 +45,9 @@ diverge do código, vale o código.
   do app, estudada e decidida pelo Roberto em 24/11/2026 (Daily em São Paulo, depois da
   R1b): opções, custo por hora de reunião e o orçamento, o que muda no Render, gravação
   na fila de partes, quem entra (com visitante sem conta), LGPD, app das lojas e PRs. No
-  código estão o servidor (V1) e a tela, com o compartilhar a tela (V2); a conta no Daily
-  ainda não existe.
+  código estão o servidor (V1), a tela, com o compartilhar a tela (V2), e o abrir, o
+  entrar, o link de visitante e o tirar alguém (V3); a conta no Daily ainda não existe, e,
+  sem o texto do aviso da Cris, só a dona entra.
 
 ## Operação
 

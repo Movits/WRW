@@ -71,8 +71,14 @@ export const RECUSAS_DA_SALA = {
   salaCheia: "SALA_CHEIA",
   /** O orçamento do mês não comporta outra sala; ela é recusada (decisão vetável, ver o estudo). */
   orcamentoEsgotado: "SALA_ORCAMENTO_ESGOTADO",
-  /** Entrar pede o aceite do aviso de gravação, numa versão que existe. */
+  /** Entrar pede o aceite do aviso da sala, numa versão que existe. */
   avisoPedido: "SALA_AVISO_PEDIDO",
+  /** O aviso da sala ainda não tem texto aprovado: só a dona entra (shared/aviso-da-sala.ts). */
+  entradaFechada: "SALA_ENTRADA_FECHADA",
+  /** A dona tirou esta conta da sala: ela não recebe outra ficha. */
+  tiradaDaSala: "SALA_TIRADA",
+  /** Quem a dona quer tirar não está nesta sala, ou é ela mesma. */
+  pessoaNaoEncontrada: "SALA_PESSOA_NAO_ENCONTRADA",
   /** O link de visitante não existe, foi desligado ou a sala fechou (a mesma frase para os três). */
   linkInvalido: "SALA_LINK_INVALIDO",
   /** O nome do visitante está vazio, longo demais ou traz e-mail ou telefone. */

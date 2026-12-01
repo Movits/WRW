@@ -389,16 +389,22 @@ dentro de WebView.
 
 ### Só para a sala de vídeo (opcional)
 
-A sala de vídeo da reunião (V1 e V2 do estudo `docs/arquitetura/sala-de-video.md`;
-`server/sala-de-video.ts`, `server/daily.ts` e a página `/sala/{id da reunião}`), sobre o
-Daily, com o vídeo no servidor de São Paulo. Só existe com as duas primeiras variáveis; sem
-elas, a página diz que a sala ainda não está disponível e todo procedimento de
-`salaDeVideo` recusa com `SALA_INDISPONIVEL`. A conta no Daily ainda
-não existe (decisão pendente no estudo: quem cria, em qual cartão e quem aceita o DPA).
+A sala de vídeo da reunião (V1 a V3 do estudo `docs/arquitetura/sala-de-video.md`;
+`server/sala-de-video.ts`, `server/daily.ts` e as páginas `/sala/{id da reunião}` e
+`/visitante-da-sala`), sobre o Daily, com o vídeo no servidor de São Paulo. Só existe com
+as duas primeiras variáveis. Sem elas, o cartão some da reunião, a página da sala diz que
+ela ainda não está disponível, e abrir, entrar, criar ou conferir o link e tirar alguém
+recusam com `SALA_INDISPONIVEL`. A conta no Daily ainda não existe (decisão pendente no
+estudo: quem cria, em qual cartão e quem aceita o DPA).
+
+**Com as variáveis e sem o texto do aviso da Cris** (a lista vazia de
+`shared/aviso-da-sala.ts`), a dona abre a sala e entra; participantes e visitantes ficam de
+fora, com a recusa no servidor. Liberar a entrada é uma PR com a versão e o texto, e não
+uma variável.
 
 | Variável | Para quê | Valor |
 |---|---|---|
-| `DAILY_API_KEY` | criar a sala, emitir a ficha de cada pessoa e apagar a sala | a chave da API, no painel do Daily |
+| `DAILY_API_KEY` | criar a sala, emitir a ficha de cada pessoa, tirar alguém da chamada e apagar a sala | a chave da API, no painel do Daily |
 | `DAILY_DOMINIO` | o endereço da sala, `https://<dominio>.daily.co/<sala>` | o subdomínio da conta (`marquesa` ou `marquesa.daily.co`) |
 | `DAILY_WEBHOOK_SEGREDO` | opcional: conferir a assinatura dos avisos de quem entrou e saiu, para o orçamento | um segredo em base64 de 16 bytes ou mais, o mesmo passado como `hmac` ao criar o webhook |
 
@@ -414,13 +420,16 @@ por 120 minutos, cerca de 23 salas por mês), aberta ou fechada.
 0,004), mudada por PR quando o orçamento mudar. Sala nova que passaria do teto do mês é
 recusada; aos 80%, a presidência recebe um aviso no sino.
 
-**Os cabeçalhos da página da sala** (V2, `server/_core/cabecalhos-de-seguranca.ts`): só em
-`/sala/{id}`, o `script-src` aceita `https://c.daily.co`, `https://c.dailywebrtc.com` e
+**Os cabeçalhos da página da sala** (V2 e V3, `server/_core/cabecalhos-de-seguranca.ts`):
+só em `/sala/{id}` e em `/visitante-da-sala`, o `script-src` aceita `https://c.daily.co`, `https://c.dailywebrtc.com` e
 `https://c.dailywebrtc.net` (o código da chamada, que o SDK baixa do Daily), e o
 `Permissions-Policy` libera a câmera. No resto do site nada muda, e o exame de produção
 segue conferindo `script-src 'self'` na página inicial. Sem variável nem ajuste no Render.
 
-**A conferir com a conta de verdade** (a V1 e a V2 se testam com o Daily dublado):
+**A conferir com a conta de verdade** (a V1, a V2 e a V3 se testam com o Daily dublado).
+Da V3, tirar alguém (`POST /rooms/{nome}/eject`): a pessoa sair na hora, o `ban` com a mesma
+ficha e com uma nova, e se pede plano pago (a lista inteira está em "A V3 no código", no
+estudo). Das outras:
 `max_participants` é de plano pago no Daily (exige o cartão), a unidade do cabeçalho
 `X-Webhook-Timestamp` (o código aceita segundos ou milissegundos), a assinatura sobre o
 corpo cru e, numa chamada inteira, a CSP da sala, sem bloqueio no console do navegador.

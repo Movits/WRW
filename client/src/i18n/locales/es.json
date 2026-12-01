@@ -4708,6 +4708,56 @@
       "texto": "Hay una grabación o un envío en curso en esta pestaña. Cuando termine, la sala se abre sola. Si la abres ahora, lo que aún no se haya enviado puede perderse.",
       "abrirAgora": "Abrir la sala ahora"
     },
+    "aviso": {
+      "titulo": "Aviso de la sala",
+      "aceito": "He leído y acepto este aviso",
+      "continuar": "Continuar"
+    },
+    "reuniao": {
+      "descricao": "Abre una sala para conversar por video con hasta {{pessoas}} personas. Se cierra después de {{horas}} horas.",
+      "abrir": "Abrir sala",
+      "abrindo": "Abriendo la sala…",
+      "aberta": "La sala de video de esta reunión está abierta."
+    },
+    "link": {
+      "titulo": "Enlace de visitante",
+      "ajuda": "Quien tiene el enlace entra sin cuenta, solo con su nombre, y no ve nada más de la reunión.",
+      "criar": "Crear enlace",
+      "trocar": "Cambiar el enlace",
+      "desligar": "Desactivar el enlace",
+      "copiar": "Copiar el enlace",
+      "copiado": "Enlace copiado.",
+      "soAgora": "Cópialo ahora: por seguridad, este enlace no volverá a mostrarse.",
+      "ligado": "El enlace de visitante está activado. Para ver un enlace, cámbialo: el actual dejará de funcionar."
+    },
+    "gestao": {
+      "abrirPainel": "Gestionar la sala",
+      "fecharPainel": "Cerrar",
+      "pessoas": "Quién recibió acceso",
+      "ninguem": "Por ahora, nadie más que tú.",
+      "visitante": "Visitante",
+      "participante": "Participante",
+      "naSala": "en la sala",
+      "saiu": "salió",
+      "foraDaSala": "sin acceso",
+      "recebeuAcesso": "recibió acceso",
+      "tirar": "Sacar",
+      "tirarNome": "Sacar a {{nome}} de la sala",
+      "confirmarTirar": "¿Sacar a {{nome}} de esta sala? Si es visitante, también se desactiva el enlace de visitante, para que no vuelva a entrar con él.",
+      "tirou": "{{nome}} ya no tiene acceso a la sala.",
+      "tirouELinkDesligado": "{{nome}} ya no tiene acceso a la sala y se desactivó el enlace de visitante. Si va a entrar alguien más, crea otro enlace.",
+      "encerrar": "Cerrar la sala",
+      "confirmarEncerrar": "¿Cerrar la sala para todos? Quien esté en ella saldrá, y el enlace de visitante dejará de funcionar.",
+      "encerrada": "Sala cerrada.",
+      "cancelar": "Cancelar"
+    },
+    "visitante": {
+      "convite": "{{nome}} te invitó a una conversación por video.",
+      "conviteSemNome": "Recibiste una invitación a una conversación por video.",
+      "nome": "Tu nombre",
+      "ajudaDoNome": "Las demás personas de la sala ven este nombre. No escribas tu correo electrónico ni tu teléfono.",
+      "mudarNome": "Cambiar el nombre"
+    },
     "antessala": {
       "titulo": "Antes de entrar",
       "ajuda": "Prueba la cámara y el micrófono. Nadie te ve ni te oye hasta que entres.",
@@ -4765,7 +4815,8 @@
       "telaFalhou": "No se pudo compartir la pantalla. Comprueba, en la configuración del equipo, si el navegador puede grabar la pantalla.",
       "aparelhoFalhou": "La cámara o el micrófono no se abrió. Comprueba el permiso del navegador y si otro programa está usando el dispositivo.",
       "conexaoPerdida": "Falló la conexión con la sala. Comprueba tu conexión a internet e inténtalo de nuevo.",
-      "chamadaFalhou": "La videollamada falló. Intenta entrar de nuevo."
+      "chamadaFalhou": "La videollamada falló. Intenta entrar de nuevo.",
+      "fora": "Ya no estás en la sala. Se cerró, o quien la abrió te sacó."
     },
     "erros": {
       "indisponivel": "La sala de video todavía no está disponible.",
@@ -4775,11 +4826,14 @@
       "salaEncerrada": "Esta sala se cerró.",
       "salaCheia": "La sala está llena. Inténtalo de nuevo cuando alguien salga.",
       "orcamentoEsgotado": "Las salas de video llegaron al límite de este mes. El mes que viene se podrán abrir salas nuevas.",
-      "avisoPedido": "Para entrar en la sala, acepta el aviso de grabación.",
+      "avisoPedido": "Para entrar en la sala, acepta el aviso de la sala.",
       "linkInvalido": "Este enlace ya no es válido. Pide uno nuevo a quien te invitó.",
       "nomeInvalido": "Escribe solo tu nombre, sin correo electrónico ni teléfono.",
       "muitosPedidos": "Hubo demasiados intentos en poco tiempo. Espera unos minutos e inténtalo de nuevo.",
-      "fornecedorFalhou": "El servicio de video no respondió. Inténtalo de nuevo en unos instantes."
+      "fornecedorFalhou": "El servicio de video no respondió. Inténtalo de nuevo en unos instantes.",
+      "entradaFechada": "Por ahora, solo puede entrar quien abrió la sala.",
+      "tiradaDaSala": "Quien abrió esta sala te quitó el acceso.",
+      "pessoaNaoEncontrada": "No encontramos a esa persona en esta sala."
     }
   },
   "pushNoCelular": {

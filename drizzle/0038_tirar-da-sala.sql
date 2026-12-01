@@ -1,0 +1,1 @@
+ALTER TABLE `meeting_room_presences` ADD `removed_at` bigint;

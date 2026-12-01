@@ -4,10 +4,11 @@ import { ehPaginaDaSala } from "@shared/rotas";
 import { montarDiretivasCsp } from "./csp";
 
 /**
- * Os cabeçalhos de segurança que mudam com a página. Só a sala de vídeo (V2,
- * /sala/{id}) é diferente do resto do site, em duas coisas: a CSP dela aceita o
- * código da chamada que vem do Daily, e o Permissions-Policy dela libera a
- * câmera. Nas outras páginas fica tudo como era antes da sala.
+ * Os cabeçalhos de segurança que mudam com a página. Só a sala de vídeo
+ * (/sala/{id}, V2, e a página do visitante, /visitante-da-sala, V3) é diferente
+ * do resto do site, em duas coisas: a CSP dela aceita o código da chamada que
+ * vem do Daily, e o Permissions-Policy dela libera a câmera. Nas outras páginas
+ * fica tudo como era antes da sala. Quem decide é ehPaginaDaSala (shared/rotas.ts).
  *
  * Fica fora do index.ts, que sobe o servidor ao ser importado, para o teste
  * montar os dois num Express de verdade (server/cabecalhos-de-seguranca.test.ts).

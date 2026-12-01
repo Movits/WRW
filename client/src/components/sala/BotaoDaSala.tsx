@@ -16,14 +16,17 @@ const TONS = {
   sair: "bg-red-600 text-white hover:bg-red-500",
 } as const;
 
-export function BotaoDaSala({ rotulo, icone: Icone, tom = "comum", aoTocar }: {
+export function BotaoDaSala({ rotulo, icone: Icone, tom = "comum", controla, aberto, aoTocar }: {
   rotulo: string;
   icone: LucideIcon;
   tom?: keyof typeof TONS;
+  /** O id do painel que o botão abre e fecha, e se ele está aberto. */
+  controla?: string;
+  aberto?: boolean;
   aoTocar: () => void;
 }) {
   return (
-    <button type="button" onClick={aoTocar} aria-label={rotulo} title={rotulo}
+    <button type="button" onClick={aoTocar} aria-label={rotulo} title={rotulo} aria-controls={controla} aria-expanded={aberto}
       className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full transition-colors", TONS[tom])}>
       <Icone size={20} aria-hidden="true"/>
     </button>

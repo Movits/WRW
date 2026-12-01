@@ -152,6 +152,29 @@ describe("a ficha de entrada", () => {
   });
 });
 
+describe("tirar alguém da chamada (V3)", () => {
+  it("POST no eject da sala, só com o id da presença e o ban", async () => {
+    const { busca, pedidos } = dubleDoFetch([{ status: 200, json: { ejectedIds: [] } }]);
+    await criarClienteDoDaily(CONFIGURACAO, busca).tirarDaChamada({ sala: "sala-abc", idDaPessoa: "11111111-2222-4333-8444-555555555555" });
+    expect(pedidos).toHaveLength(1);
+    expect(`${pedidos[0].method} ${pedidos[0].url}`).toBe("POST https://api.daily.co/v1/rooms/sala-abc/eject");
+    expect(JSON.parse(pedidos[0].body!)).toEqual({ user_ids: ["11111111-2222-4333-8444-555555555555"], ban: true });
+  });
+
+  it("na sala que já não existe (404) não há quem tirar; outra recusa é falha", async () => {
+    const { busca } = dubleDoFetch([{ status: 404, json: { error: "not-found" } }, { status: 400, json: { error: "invalid-request-error" } }]);
+    const cliente = criarClienteDoDaily(CONFIGURACAO, busca);
+    await expect(cliente.tirarDaChamada({ sala: "sala-abc", idDaPessoa: "p-1" })).resolves.toBeUndefined();
+    await expect(cliente.tirarDaChamada({ sala: "sala-abc", idDaPessoa: "p-1" })).rejects.toMatchObject({ name: "FalhaDoDaily", status: 400 });
+  });
+
+  it("o nome de sala fora do formato nem sai do processo", async () => {
+    const { busca } = dubleDoFetch([]);
+    await expect(criarClienteDoDaily(CONFIGURACAO, busca).tirarDaChamada({ sala: "../rooms", idDaPessoa: "p-1" })).rejects.toBeInstanceOf(FalhaDoDaily);
+    expect(busca).not.toHaveBeenCalled();
+  });
+});
+
 describe("apagar a sala", () => {
   it("DELETE pelo nome; a sala que já não existe (404) conta como apagada", async () => {
     const { busca, pedidos } = dubleDoFetch([{ status: 200, json: { deleted: true, name: "sala-abc" } }, { status: 404, json: { error: "not-found" } }]);

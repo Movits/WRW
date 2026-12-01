@@ -1,27 +1,29 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "wouter";
-import { Loader2, Video } from "lucide-react";
+import { useParams } from "wouter";
 import { Antessala } from "@/components/sala/Antessala";
 import { ChamadaNaTela } from "@/components/sala/ChamadaNaTela";
+import { ConfirmarTirar, GestaoDaSala } from "@/components/sala/GestaoDaSala";
+import {
+  AvisoComAceite, BOTAO, Carregando, entraLigado, FRASE_DO_FIM, fraseDaFalha, Horario, Recado,
+} from "@/components/sala/PartesDaSala";
 import { ErroDeConsulta } from "@/components/ErroDeConsulta";
-import { useAparelhosDaSala, type Aparelho } from "@/hooks/useAparelhosDaSala";
+import { useAparelhosDaSala } from "@/hooks/useAparelhosDaSala";
 import { useChamadaDaSala } from "@/hooks/useChamadaDaSala";
 import { useTelaAcesa } from "@/hooks/useTelaAcesa";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 import { CARREGADA_COMO_SALA, recarregarPagina } from "@/lib/pagina-da-sala";
-import { FalhaAoEntrar, navegadorFazChamada, type FimDaChamada } from "@/lib/sala-do-daily";
+import { navegadorFazChamada } from "@/lib/sala-do-daily";
+import { textoDoAvisoDaSala } from "@/lib/texto-do-aviso-da-sala";
 import { trpc } from "@/lib/trpc";
 import { rotaDaReuniao, rotaDaReuniaoCompartilhada } from "@shared/rotas";
 
 /**
- * A sala de vídeo de uma reunião (V2): /sala/{id da reunião}. Primeiro a
- * antessala (testar e escolher a câmera e o microfone), depois a chamada.
- *
- * Nesta etapa só o dono da reunião entra. O "Abrir sala" na reunião, a entrada
- * dos participantes e dos visitantes, com o aviso de gravação antes de entrar, e
- * o encerrar são da V3: até lá, quem não é o dono lê que a sala ainda não está
- * disponível, e o servidor recusa o participante sem o aceite do aviso.
+ * A sala de vídeo de uma reunião (V2 e V3): /sala/{id da reunião}, para quem tem
+ * conta. A dona vai direto à antessala (testar e escolher a câmera e o
+ * microfone) e, na chamada, tem o painel dela e o "Tirar". A participante (R1b)
+ * lê e aceita o aviso antes: nenhum aparelho abre até lá, e sem texto aprovado
+ * do aviso ela não entra (shared/aviso-da-sala.ts). O visitante sem conta entra
+ * por outra página (pages/VisitanteDaSala.tsx).
  *
  * A página precisa dos cabeçalhos da sala, que valem pela carga
  * (lib/pagina-da-sala.ts): quem chega por dentro do app é recarregado por
@@ -31,74 +33,6 @@ import { rotaDaReuniao, rotaDaReuniaoCompartilhada } from "@shared/rotas";
 
 /** Um id fora do formato não existe: nem vai ao servidor (que responderia com a lista de campos do zod). */
 const ID_DA_REUNIAO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Quanto antes do fim a tela avisa que a sala vai fechar (quem está dentro sai na hora). */
-const AVISO_DO_FIM_MS = 5 * 60_000;
-/** O maior atraso do setTimeout; acima dele o navegador dispara na hora. */
-const ATRASO_MAXIMO_MS = 2 ** 31 - 1;
-
-type Traduzir = (chave: string, opcoes?: Record<string, unknown>) => string;
-
-const FRASE_DO_FIM: Record<FimDaChamada, (t: Traduzir) => string> = {
-  encerrada: t => t("salaDeVideo.erros.salaEncerrada"),
-  cheia: t => t("salaDeVideo.erros.salaCheia"),
-  conexao: t => t("salaDeVideo.estados.conexaoPerdida"),
-  erro: t => t("salaDeVideo.estados.chamadaFalhou"),
-};
-
-/** A frase de uma entrada que falhou: a recusa do servidor ou o fim da chamada, nunca o texto do SDK. */
-export function fraseDaFalha(erro: unknown, t: Traduzir): string {
-  if (erro instanceof FalhaAoEntrar) return erro.fim === "cancelada" ? "" : FRASE_DO_FIM[erro.fim](t);
-  return mensagemDeErroParaTela(erro, t);
-}
-
-/** Falta pouco para a sala fechar? */
-function useFaltaPouco(expiraEm: number | null): boolean {
-  const [falta, setFalta] = useState(false);
-  useEffect(() => {
-    if (expiraEm === null) return;
-    const espera = expiraEm - AVISO_DO_FIM_MS - Date.now();
-    setFalta(espera <= 0);
-    if (espera <= 0 || espera > ATRASO_MAXIMO_MS) return;
-    const relogio = setTimeout(() => setFalta(true), espera);
-    return () => clearTimeout(relogio);
-  }, [expiraEm]);
-  return falta;
-}
-
-function Horario({ expiraEm }: { expiraEm: number }) {
-  const { t, i18n } = useTranslation();
-  const faltaPouco = useFaltaPouco(expiraEm);
-  const hora = new Intl.DateTimeFormat(i18n.resolvedLanguage ?? i18n.language, { hour: "2-digit", minute: "2-digit" }).format(new Date(expiraEm));
-  return faltaPouco
-    ? <p role="status" className="text-sm font-semibold text-amber-300">{t("salaDeVideo.fechaLogo", { hora })}</p>
-    : <p className="text-sm text-white/60">{t("salaDeVideo.fechaAs", { hora })}</p>;
-}
-
-/** O aparelho que falhou entra desligado, com o resto da chamada funcionando; lá dentro a pessoa pode ligá-lo. */
-const entraLigado = (aparelho: Aparelho) => aparelho.ligado && (aparelho.situacao === "pronto" || aparelho.situacao === "abrindo");
-
-const BOTAO = "rounded-xl bg-[#c98f70] px-4 py-2.5 text-sm font-bold text-[#1a120c] hover:bg-[#d7a384] disabled:opacity-60";
-
-/** A tela sem chamada: uma frase, o que fazer e a volta para a reunião (sem `voltar`, não há para onde). */
-function Recado({ voltar, texto, children, focar = false }: { voltar: string | null; texto: string; children?: ReactNode; focar?: boolean }) {
-  const { t } = useTranslation();
-  const frase = useRef<HTMLParagraphElement>(null);
-  // Depois da chamada, o foco vai à frase que diz por que ela acabou.
-  useEffect(() => { if (focar) frase.current?.focus(); }, [focar]);
-  return (
-    <main className="min-h-[calc(100dvh-4rem)] p-4 text-white md:p-8">
-      <div className="mx-auto mt-6 max-w-xl rounded-2xl border border-white/10 bg-white/[0.035] p-6">
-        <h1 className="inline-flex items-center gap-2 text-xs font-semibold text-amber-300"><Video size={14} aria-hidden="true"/>{t("salaDeVideo.titulo")}</h1>
-        <p ref={frase} tabIndex={-1} role="status" className="mt-3 text-base">{texto}</p>
-        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-          {children}
-          {voltar && <Link href={voltar} className="text-sm font-semibold text-amber-300 hover:text-amber-200">{t("salaDeVideo.voltarParaAReuniao")}</Link>}
-        </div>
-      </div>
-    </main>
-  );
-}
 
 export default function SalaDeVideo() {
   const { id = "" } = useParams<{ id: string }>();
@@ -126,40 +60,62 @@ function SalaDaReuniao({ meetingId }: { meetingId: string }) {
   // resposta mesmo com a consulta desligada, e a antessala pediria a câmera numa
   // página sem os cabeçalhos da sala.
   const dados = podeAbrir ? consulta.data : undefined;
-  const sala = dados?.disponivel && dados.papel === "dona" ? dados.sala : null;
+  const participante = dados?.disponivel && dados.papel === "participante" ? dados : null;
+  const dona = dados?.disponivel && dados.papel === "dona" ? dados : null;
+  const sala = dados?.disponivel ? dados.sala : null;
 
-  // O horário de quem está na chamada continua na tela, mesmo se a consulta sumir com a sala.
-  const ultimoFim = useRef<number | null>(null);
-  if (sala) ultimoFim.current = sala.expiraEm;
+  // O aceite vale para a versão que está na tela: se ela mudar, a pessoa aceita a nova.
+  const [marcado, setMarcado] = useState(false);
+  const [versaoAceita, setVersaoAceita] = useState<string | null>(null);
+  const versaoDoAviso = participante?.versaoDoAviso ?? null;
+  const textoDoAviso = textoDoAvisoDaSala(versaoDoAviso, t);
+  const tirada = !!participante?.sala?.tirada;
+  const podeEntrar = !!dona || (textoDoAviso !== null && !tirada && versaoAceita === versaoDoAviso);
+
+  // O que a chamada precisa continua valendo se a consulta sumir com a sala.
+  const daChamada = useRef<{ expiraEm: number; salaId: string; dona: boolean } | null>(null);
+  if (sala) daChamada.current = { expiraEm: sala.expiraEm, salaId: sala.id, dona: !!dona };
+  const [tirando, setTirando] = useState<{ presenca: string; nome: string } | null>(null);
+  // Fora da chamada, a confirmação aberta não espera a volta da dona.
+  const naChamada = situacao.fase === "dentro";
+  useEffect(() => { if (!naChamada) setTirando(null); }, [naChamada]);
 
   // Ao entrar, a antessala solta os aparelhos: a chamada os abre de novo.
-  const aparelhos = useAparelhosDaSala(!!sala && situacao.fase === "antessala");
+  const aparelhos = useAparelhosDaSala(!!sala && podeEntrar && situacao.fase === "antessala");
   // No celular, a tela que apaga sozinha bloqueia o aparelho e corta a conversa.
   useTelaAcesa(situacao.fase === "dentro");
 
   function entrar() {
-    if (!sala) return;
+    if (!sala || !podeEntrar) return;
+    const aviso = versaoAceita !== null && participante ? { aceito: true, versao: versaoAceita } : null;
     const { camera, microfone } = aparelhos.aparelhos;
-    void chamada.entrar(() => pedirFicha.mutateAsync({ salaId: sala.id }), {
+    void chamada.entrar(() => pedirFicha.mutateAsync({ salaId: sala.id, aviso }), {
       camera: { ligada: entraLigado(camera), id: camera.id },
       microfone: { ligado: entraLigado(microfone), id: microfone.id },
     });
   }
 
   if (situacao.fase === "dentro") {
+    const atual = daChamada.current;
     return (
       <ChamadaNaTela
         estado={situacao.estado}
-        horario={ultimoFim.current !== null && <Horario expiraEm={ultimoFim.current}/>}
+        horario={atual && <Horario expiraEm={atual.expiraEm}/>}
         aviso={chamada.aviso} aoDispensarAviso={chamada.dispensarAviso}
         aoLigarCamera={chamada.ligarCamera} aoLigarMicrofone={chamada.ligarMicrofone}
         aoCompartilhar={chamada.compartilharTela} aoPararDeCompartilhar={chamada.pararDeCompartilhar}
-        aoSair={chamada.sair}/>
+        aoSair={chamada.sair}
+        {...(atual?.dona ? {
+          painelDaDona: <GestaoDaSala meetingId={meetingId} aoEncerrar={chamada.sair}/>,
+          aoTirar: setTirando,
+          confirmacao: tirando && <ConfirmarTirar key={tirando.presenca} salaId={atual.salaId} pessoa={tirando}
+            aoFechar={() => setTirando(atual => (atual?.presenca === tirando.presenca ? null : atual))}/>,
+        } : {})}/>
     );
   }
 
   // A participante lê a reunião na página dela; o detalhe em /meetings é só da dona.
-  const reuniao = dados?.disponivel && dados.papel === "participante" ? rotaDaReuniaoCompartilhada(meetingId) : rotaDaReuniao(meetingId);
+  const reuniao = participante ? rotaDaReuniaoCompartilhada(meetingId) : rotaDaReuniao(meetingId);
 
   if (!idValido || consulta.error?.data?.code === "NOT_FOUND") {
     return <Recado voltar={null} texto={t("salaDeVideo.erros.reuniaoNaoEncontrada")}/>;
@@ -189,14 +145,40 @@ function SalaDaReuniao({ meetingId }: { meetingId: string }) {
   if (!dados) {
     return consulta.isError
       ? <main className="mx-auto min-h-[calc(100dvh-4rem)] max-w-xl p-4 pt-10"><ErroDeConsulta erro={consulta.error} aoTentarDeNovo={() => consulta.refetch()}/></main>
-      : <main className="grid min-h-[calc(100dvh-4rem)] place-items-center text-white"><Loader2 className="animate-spin" aria-label={t("salaDeVideo.carregando")}/></main>;
+      : <Carregando/>;
   }
-  if (!dados.disponivel || dados.papel !== "dona") return <Recado voltar={reuniao} texto={t("salaDeVideo.erros.indisponivel")}/>;
+  if (!dados.disponivel) return <Recado voltar={reuniao} texto={t("salaDeVideo.erros.indisponivel")}/>;
   if (!sala) {
     return (
       <Recado voltar={reuniao} texto={t("salaDeVideo.naoAberta")}>
         <button type="button" className={BOTAO} disabled={consulta.isFetching} onClick={() => consulta.refetch()}>{t("salaDeVideo.conferirDeNovo")}</button>
       </Recado>
+    );
+  }
+
+  if (tirada) return <Recado voltar={reuniao} texto={t("salaDeVideo.erros.tiradaDaSala")}/>;
+  if (!podeEntrar && textoDoAviso === null) {
+    return (
+      <Recado voltar={reuniao} texto={t("salaDeVideo.erros.entradaFechada")}>
+        {/* Uma página aberta antes do deploy não conhece a versão nova: recarregar traz o texto dela. */}
+        <button type="button" className={BOTAO} onClick={recarregarPagina}>{t("salaDeVideo.conferirDeNovo")}</button>
+      </Recado>
+    );
+  }
+  if (!podeEntrar && textoDoAviso !== null) {
+    return (
+      <main className="min-h-[calc(100dvh-4rem)] p-4 text-white md:p-8">
+        <div className="mx-auto mt-2 max-w-xl space-y-5 rounded-2xl border border-white/10 bg-white/[0.035] p-5 md:p-6">
+          <div>
+            <h1 className="text-2xl font-bold">{t("salaDeVideo.titulo")}</h1>
+            <div className="mt-1"><Horario expiraEm={sala.expiraEm}/></div>
+          </div>
+          <AvisoComAceite texto={textoDoAviso} aceito={marcado} aoMudar={setMarcado}/>
+          <button type="button" disabled={!marcado} onClick={() => { setVersaoAceita(versaoDoAviso); setMarcado(false); }} className={`${BOTAO} w-full`}>
+            {t("salaDeVideo.aviso.continuar")}
+          </button>
+        </div>
+      </main>
     );
   }
 

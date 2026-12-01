@@ -21,6 +21,12 @@ import type { DailyCall, DailyFatalErrorType, DailyParticipant, DailyTrackState 
 export type PessoaNaSala = {
   /** O id da sessão dela na chamada (muda a cada entrada; nunca é o id da conta). */
   id: string;
+  /**
+   * O id da presença, que o servidor pôs na ficha (o user_id do Daily). Só
+   * chega à tela da dona, e só o das outras pessoas: é por ele que ela tira a
+   * pessoa certa, mesmo com dois nomes iguais (V3). Nulo em todo o resto.
+   */
+  presenca: string | null;
   /** O nome que o servidor pôs na ficha; vazio na conta sem nome. */
   nome: string;
   /** É quem está usando esta tela? */
@@ -49,7 +55,11 @@ export type EstadoDaChamada = {
 };
 
 /** Por que a chamada acabou (ou não começou), no que muda a frase da tela. */
-export type FimDaChamada = "encerrada" | "cheia" | "conexao" | "erro";
+export type FimDaChamada =
+  | "encerrada"
+  /** Tirada da chamada. O Daily não diz se foi só esta pessoa ou a sala inteira, e a frase cobre os dois. */
+  | "fora"
+  | "cheia" | "conexao" | "erro";
 
 /** O que deu errado sem derrubar a chamada. */
 export type AvisoDaChamada = "aparelho" | "tela";
@@ -94,8 +104,9 @@ export function navegadorFazChamada(): boolean {
 }
 
 const FIM_POR_ERRO: Record<DailyFatalErrorType, FimDaChamada> = {
-  // O fim das 2 horas, a sala apagada pela dona e quem foi tirado chegam assim.
-  "ejected": "encerrada",
+  // "Removida da chamada por uma dona", na documentação. O que o SDK recebe
+  // quando a sala é apagada só a conta de verdade prova.
+  "ejected": "fora",
   "exp-room": "encerrada",
   "no-room": "encerrada",
   "meeting-full": "cheia",
@@ -121,10 +132,11 @@ const trilhaDe = (trilha: DailyTrackState) => trilha.persistentTrack ?? trilha.t
 const paraMostrar = (trilha: DailyTrackState) => (trilha.state === "playable" || trilha.state === "interrupted" ? trilhaDe(trilha) : null);
 const paraTocar = (trilha: DailyTrackState) => (ligada(trilha) ? trilhaDe(trilha) : null);
 
-function pessoaDe(participante: DailyParticipant): PessoaNaSala {
+function pessoaDe(participante: DailyParticipant, souDona: boolean): PessoaNaSala {
   const { audio, video, screenVideo, screenAudio } = participante.tracks;
   return {
     id: participante.session_id,
+    presenca: (souDona && !participante.local && participante.user_id) || null,
     nome: participante.user_name ?? "",
     local: participante.local,
     camera: paraMostrar(video),
@@ -140,9 +152,12 @@ const entrouEm = (participante: DailyParticipant) => participante.joined_at?.get
 
 /** As pessoas da chamada na ordem da tela. */
 export function pessoasDaChamada(participantes: Record<string, DailyParticipant>): PessoaNaSala[] {
-  return Object.values(participantes)
+  const todos = Object.values(participantes);
+  // O papel vem da ficha que o servidor emitiu; e quem confere o "Tirar" é ele.
+  const souDona = todos.some(participante => participante.local && participante.owner);
+  return todos
     .sort((a, b) => Number(b.local) - Number(a.local) || entrouEm(a) - entrouEm(b) || a.session_id.localeCompare(b.session_id))
-    .map(pessoaDe);
+    .map(participante => pessoaDe(participante, souDona));
 }
 
 /** O destroy() do SDK que não responde não pode impedir a pessoa de entrar de novo. */

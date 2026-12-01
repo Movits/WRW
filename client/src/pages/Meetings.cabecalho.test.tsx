@@ -37,6 +37,7 @@ const duble = vi.hoisted(() => ({
 
 // O AppHeader de verdade lê sessão e notificações pelo tRPC; aqui ele vira uma
 // marca, e o que se prova é que a página o MONTA em cada ramo.
+vi.mock("@/components/sala/SalaNaReuniao", () => ({ SalaNaReuniao: ({ meetingId }: { meetingId: string }) => <div data-testid="sala-na-reuniao" data-reuniao={meetingId}/> }));
 vi.mock("@/components/AppHeader", () => ({
   AppHeader: ({ title }: { title?: string }) => <nav data-testid="cabecalho">{title}</nav>,
 }));

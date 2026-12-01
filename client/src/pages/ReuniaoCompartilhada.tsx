@@ -5,6 +5,7 @@ import { LogOut, Users } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { SalaNaReuniao } from "@/components/sala/SalaNaReuniao";
 import { credencialDaParticipante } from "@shared/participantes-da-reuniao";
 import { ROTA_DAS_REUNIOES } from "@shared/rotas";
 import { LeituraDaReuniao } from "./ReuniaoAberta";
@@ -39,6 +40,8 @@ export default function ReuniaoCompartilhada() {
   const voltar = <button type="button" onClick={() => navigate(ROTA_DAS_REUNIOES)} className="mt-4 inline-block text-sm font-semibold text-amber-300 hover:text-amber-200">{t("meetings.allMeetings")}</button>;
 
   const cabecalho = <div className="mt-4 space-y-3">
+    {/* A sala de vídeo (V3): só com a participação confirmada e a sala aberta. */}
+    {dados && <SalaNaReuniao meetingId={id}/>}
     <p className="max-w-3xl text-sm text-white/60">{dados ? t("meetings.participants.sharedBy", { nome: dados.nomeDaDona }) : t("meetings.participants.sharedIntro")}</p>
     {dados && dados.participantes.length > 0 && <p className="flex flex-wrap items-center gap-2 text-xs text-white/50">
       <Users size={14} aria-hidden="true"/>

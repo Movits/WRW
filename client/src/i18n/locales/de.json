@@ -4708,6 +4708,56 @@
       "texto": "In diesem Tab läuft gerade eine Aufnahme oder ein Upload. Danach öffnet sich der Raum von selbst. Wenn Sie ihn jetzt öffnen, kann verloren gehen, was noch nicht hochgeladen ist.",
       "abrirAgora": "Raum jetzt öffnen"
     },
+    "aviso": {
+      "titulo": "Hinweis zum Raum",
+      "aceito": "Ich habe diesen Hinweis gelesen und akzeptiere ihn",
+      "continuar": "Weiter"
+    },
+    "reuniao": {
+      "descricao": "Öffnen Sie einen Raum für ein Videogespräch mit bis zu {{pessoas}} Personen. Er schließt nach {{horas}} Stunden.",
+      "abrir": "Raum öffnen",
+      "abrindo": "Raum wird geöffnet…",
+      "aberta": "Der Videoraum dieses Meetings ist geöffnet."
+    },
+    "link": {
+      "titulo": "Gastlink",
+      "ajuda": "Wer den Link hat, tritt ohne Konto nur mit einem Namen bei und sieht sonst nichts vom Meeting.",
+      "criar": "Link erstellen",
+      "trocar": "Link ersetzen",
+      "desligar": "Link deaktivieren",
+      "copiar": "Link kopieren",
+      "copiado": "Link kopiert.",
+      "soAgora": "Kopieren Sie ihn jetzt: Aus Sicherheitsgründen wird dieser Link nicht noch einmal angezeigt.",
+      "ligado": "Der Gastlink ist aktiv. Um einen Link zu sehen, ersetzen Sie ihn: Der aktuelle funktioniert dann nicht mehr."
+    },
+    "gestao": {
+      "abrirPainel": "Raum verwalten",
+      "fecharPainel": "Schließen",
+      "pessoas": "Wer Zugang erhalten hat",
+      "ninguem": "Bisher niemand außer Ihnen.",
+      "visitante": "Gast",
+      "participante": "Teilnehmer",
+      "naSala": "im Raum",
+      "saiu": "hat den Raum verlassen",
+      "foraDaSala": "kein Zugang",
+      "recebeuAcesso": "hat Zugang erhalten",
+      "tirar": "Entfernen",
+      "tirarNome": "{{nome}} aus dem Raum entfernen",
+      "confirmarTirar": "{{nome}} aus diesem Raum entfernen? Handelt es sich um einen Gast, wird auch der Gastlink deaktiviert, damit eine Rückkehr darüber nicht möglich ist.",
+      "tirou": "{{nome}} hat keinen Zugang mehr zum Raum.",
+      "tirouELinkDesligado": "{{nome}} hat keinen Zugang mehr zum Raum, und der Gastlink wurde deaktiviert. Wenn noch jemand beitreten soll, erstellen Sie einen neuen Link.",
+      "encerrar": "Raum schließen",
+      "confirmarEncerrar": "Den Raum für alle schließen? Alle Anwesenden werden getrennt, und der Gastlink funktioniert nicht mehr.",
+      "encerrada": "Raum geschlossen.",
+      "cancelar": "Abbrechen"
+    },
+    "visitante": {
+      "convite": "{{nome}} hat Sie zu einem Videogespräch eingeladen.",
+      "conviteSemNome": "Sie wurden zu einem Videogespräch eingeladen.",
+      "nome": "Ihr Name",
+      "ajudaDoNome": "Die anderen Personen im Raum sehen diesen Namen. Geben Sie keine E-Mail-Adresse oder Telefonnummer ein.",
+      "mudarNome": "Namen ändern"
+    },
     "antessala": {
       "titulo": "Bevor Sie beitreten",
       "ajuda": "Testen Sie Kamera und Mikrofon. Niemand sieht oder hört Sie, bevor Sie beitreten.",
@@ -4765,7 +4815,8 @@
       "telaFalhou": "Der Bildschirm konnte nicht geteilt werden. Prüfen Sie in den Einstellungen des Computers, ob der Browser den Bildschirm aufzeichnen darf.",
       "aparelhoFalhou": "Die Kamera oder das Mikrofon ließ sich nicht öffnen. Prüfen Sie die Browser-Berechtigung und ob ein anderes Programm das Gerät verwendet.",
       "conexaoPerdida": "Die Verbindung zum Raum ist fehlgeschlagen. Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
-      "chamadaFalhou": "Der Videoanruf ist fehlgeschlagen. Versuchen Sie, erneut beizutreten."
+      "chamadaFalhou": "Der Videoanruf ist fehlgeschlagen. Versuchen Sie, erneut beizutreten.",
+      "fora": "Sie sind nicht mehr im Raum. Er wurde geschlossen, oder die Person, die ihn geöffnet hat, hat Sie entfernt."
     },
     "erros": {
       "indisponivel": "Der Videoraum ist noch nicht verfügbar.",
@@ -4775,11 +4826,14 @@
       "salaEncerrada": "Dieser Raum wurde geschlossen.",
       "salaCheia": "Der Raum ist voll. Versuchen Sie es erneut, wenn jemand den Raum verlässt.",
       "orcamentoEsgotado": "Die Videoräume haben das Limit für diesen Monat erreicht. Im nächsten Monat können wieder neue Räume geöffnet werden.",
-      "avisoPedido": "Um dem Raum beizutreten, akzeptieren Sie den Aufnahmehinweis.",
+      "avisoPedido": "Um dem Raum beizutreten, akzeptieren Sie den Hinweis zum Raum.",
       "linkInvalido": "Dieser Link gilt nicht mehr. Bitten Sie die Person, die Sie eingeladen hat, um einen neuen.",
       "nomeInvalido": "Geben Sie nur Ihren Namen ein, ohne E-Mail-Adresse oder Telefonnummer.",
       "muitosPedidos": "Zu viele Versuche in kurzer Zeit. Warten Sie einige Minuten und versuchen Sie es erneut.",
-      "fornecedorFalhou": "Der Videodienst hat nicht geantwortet. Versuchen Sie es gleich noch einmal."
+      "fornecedorFalhou": "Der Videodienst hat nicht geantwortet. Versuchen Sie es gleich noch einmal.",
+      "entradaFechada": "Derzeit kann nur die Person beitreten, die den Raum geöffnet hat.",
+      "tiradaDaSala": "Die Person, die diesen Raum geöffnet hat, hat Ihnen den Zugang entzogen.",
+      "pessoaNaoEncontrada": "Diese Person wurde in diesem Raum nicht gefunden."
     }
   },
   "pushNoCelular": {

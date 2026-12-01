@@ -115,10 +115,10 @@ export function rotaDaReuniaoDaEquipe(pastaId: string, meetingId: string) {
  * o da REUNIÃO, e não o da sala: a sala fecha em até 2 horas e a seguinte tem
  * outro id, mas o endereço continua valendo.
  *
- * É a única página com a câmera liberada e com o código do Daily na CSP
- * (server/_core/cabecalhos-de-seguranca.ts). Os dois valem pela carga da
- * página, e não pela navegação dentro do app: entrar na sala ou sair dela
- * recarrega a página (client/src/components/GuardaDaPaginaDaSala.tsx).
+ * Só ela e a página do visitante (abaixo) têm a câmera liberada e o código do
+ * Daily na CSP (server/_core/cabecalhos-de-seguranca.ts). Os dois valem pela
+ * carga da página, e não pela navegação dentro do app: entrar na sala ou sair
+ * dela recarrega a página (client/src/components/GuardaDaPaginaDaSala.tsx).
  */
 export const ROTA_DA_SALA = "/sala";
 
@@ -127,10 +127,22 @@ export function rotaDaSala(meetingId: string) {
 }
 
 /**
- * Este caminho é o da página da sala? O servidor (os cabeçalhos) e a tela (a
+ * A página pública de quem entra na sala pelo link de visitante (V3), sem
+ * conta. O segredo do link vai depois do `#`: o navegador não manda essa parte
+ * ao servidor nem no Referer, e ele não aparece no log. A página o tira do
+ * endereço assim que abre (client/src/lib/segredo-do-visitante.ts).
+ */
+export const ROTA_DO_VISITANTE_DA_SALA = "/visitante-da-sala";
+
+export function rotaDoVisitanteDaSala(segredo: string) {
+  return `${ROTA_DO_VISITANTE_DA_SALA}#${encodeURIComponent(segredo)}`;
+}
+
+/**
+ * Este caminho é o da página da sala, ou o da página do visitante? O servidor (os cabeçalhos) e a tela (a
  * recarga) decidem por aqui, sempre pelo caminho CRU: o `req.path` e o
  * `location.pathname`. Não passe o caminho do useLocation, que o wouter já
- * decodificou. É a mesma conta que o wouter faz com `/sala/:id`: decodifica uma
+ * decodificou. É a mesma conta que o wouter faz com as duas rotas: decodifica uma
  * vez (`/%73ala/x` é a sala), não diferencia maiúsculas e aceita uma barra no
  * fim. Se as duas contas divergissem, a tela abriria com os cabeçalhos do resto
  * do site; se a carga e a guarda usassem caminhos diferentes, a página
@@ -143,7 +155,7 @@ export function ehPaginaDaSala(caminhoCru: string): boolean {
   } catch {
     // Um % malformado: o wouter também fica com o caminho como veio.
   }
-  return /^\/sala\/[^/]+\/?$/i.test(caminho);
+  return /^\/(?:sala\/[^/]+|visitante-da-sala)\/?$/i.test(caminho);
 }
 
 /** O convite para uma equipe (R2): /convite-da-equipe/{token}, só logada. */

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { LogOut, Mic, MicOff, MonitorUp, MonitorX, Video, VideoOff, X } from "lucide-react";
+import { LogOut, Mic, MicOff, MonitorUp, MonitorX, Settings2, UserX, Video, VideoOff, X } from "lucide-react";
 import { BotaoDaSala } from "@/components/sala/BotaoDaSala";
 import { espelhar, SomDaTrilha, VideoDaTrilha } from "@/components/sala/TrilhasDaSala";
 import type { AvisoDaChamada, EstadoDaChamada, PessoaNaSala } from "@/lib/sala-do-daily";
@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 /**
  * A chamada na tela (V2): a grade das pessoas, a tela que alguém compartilha em
  * destaque, o som de todo mundo e os botões. Não conhece o Daily: mostra o
- * EstadoDaChamada e devolve os toques.
+ * EstadoDaChamada e devolve os toques. Para a dona (V3), cada quadro dos outros
+ * ganha o "Tirar", e o painel dela abre por cima da chamada, que continua.
  */
 
 type Traduzir = (chave: string, opcoes?: Record<string, unknown>) => string;
@@ -34,8 +35,13 @@ export function gradeDaSala(n: number): { noCelular: number; colunas: number; li
 const LARGURA_DO_QUADRO =
   "min(calc((100cqw - (var(--colunas) - 1) * 0.75rem) / var(--colunas) - 1px), calc(((100cqh - (var(--linhas) - 1) * 0.75rem) / var(--linhas)) * 16 / 9 - 1px))";
 
-function Quadro({ pessoa, falando, className }: { pessoa: PessoaNaSala; falando: boolean; className?: string }) {
+type PessoaATirar = { presenca: string; nome: string };
+
+function Quadro({ pessoa, falando, aoTirar, className }: {
+  pessoa: PessoaNaSala; falando: boolean; aoTirar?: (pessoa: PessoaATirar) => void; className?: string;
+}) {
   const { t } = useTranslation();
+  const { presenca } = pessoa;
   const nome = nomeNaTela(pessoa, t);
   const inicial = Array.from(pessoa.nome.trim())[0]?.toLocaleUpperCase() ?? "";
   return (
@@ -51,6 +57,12 @@ function Quadro({ pessoa, falando, className }: { pessoa: PessoaNaSala; falando:
         <span dir="auto" className="truncate">{nome}</span>
         {!pessoa.microfoneLigado && <span className="sr-only">{t("salaDeVideo.pessoas.microfoneDesligado")}</span>}
       </span>
+      {aoTirar && presenca && (
+        <button type="button" onClick={() => aoTirar({ presenca, nome: pessoa.nome })} aria-label={t("salaDeVideo.gestao.tirarNome", { nome })} title={t("salaDeVideo.gestao.tirarNome", { nome })}
+          className="absolute end-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-black/65 text-white hover:bg-red-600">
+          <UserX size={16} aria-hidden="true"/>
+        </button>
+      )}
     </li>
   );
 }
@@ -81,7 +93,10 @@ function Faixa({ children, alerta = false }: { children: ReactNode; alerta?: boo
 // O py-1 dá altura de toque (24 px ou mais) ao que é só texto.
 const ACAO_DA_FAIXA = "py-1 font-semibold text-amber-300 underline underline-offset-4 hover:text-amber-200";
 
-export function ChamadaNaTela({ estado, horario, aviso, aoDispensarAviso, aoLigarCamera, aoLigarMicrofone, aoCompartilhar, aoPararDeCompartilhar, aoSair }: {
+export function ChamadaNaTela({
+  estado, horario, aviso, aoDispensarAviso, aoLigarCamera, aoLigarMicrofone, aoCompartilhar, aoPararDeCompartilhar, aoSair,
+  painelDaDona, confirmacao, aoTirar,
+}: {
   estado: EstadoDaChamada;
   /** "A sala fecha às 21:30." (pages/SalaDeVideo.tsx). */
   horario: ReactNode;
@@ -92,11 +107,18 @@ export function ChamadaNaTela({ estado, horario, aviso, aoDispensarAviso, aoLiga
   aoCompartilhar: () => void;
   aoPararDeCompartilhar: () => void;
   aoSair: () => void;
+  /** Só para a dona: o link, as pessoas e o encerrar (components/sala/GestaoDaSala.tsx). */
+  painelDaDona?: ReactNode;
+  /** Só para a dona: a confirmação de tirar alguém, aberta pelo botão do quadro. */
+  confirmacao?: ReactNode;
+  aoTirar?: (pessoa: PessoaATirar) => void;
 }) {
   const { t } = useTranslation();
   const titulo = useRef<HTMLHeadingElement>(null);
   const sons = useRef<HTMLDivElement>(null);
   const [somBloqueado, setSomBloqueado] = useState(false);
+  const [painelAberto, setPainelAberto] = useState(false);
+  const idDoPainel = useId();
   // O botão "Entrar" saiu da tela: sem isto, o foco de quem usa o teclado ou o
   // leitor de tela voltaria ao começo da página.
   useEffect(() => titulo.current?.focus(), []);
@@ -117,7 +139,7 @@ export function ChamadaNaTela({ estado, horario, aviso, aoDispensarAviso, aoLiga
   }
 
   return (
-    <main className="flex h-[calc(100dvh-4rem)] min-h-[28rem] flex-col gap-3 p-3 text-white md:p-4">
+    <main className="relative flex h-[calc(100dvh-4rem)] min-h-[28rem] flex-col gap-3 p-3 text-white md:p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h1 ref={titulo} tabIndex={-1} className="text-base font-bold">{t("salaDeVideo.titulo")}</h1>
         {horario}
@@ -147,6 +169,7 @@ export function ChamadaNaTela({ estado, horario, aviso, aoDispensarAviso, aoLiga
           <button type="button" onClick={aoPararDeCompartilhar} className={ACAO_DA_FAIXA}>{t("salaDeVideo.controles.pararDeCompartilhar")}</button>
         </Faixa>
       )}
+      {confirmacao}
       {pessoas.length === 1 && !compartilhando && <p role="status" className="text-center text-sm text-white/70">{t("salaDeVideo.pessoas.somenteVoce")}</p>}
 
       {telas.length > 0 ? (
@@ -157,7 +180,7 @@ export function ChamadaNaTela({ estado, horario, aviso, aoDispensarAviso, aoLiga
           {/* Rola quando não cabe todo mundo; com o tabIndex, pelo teclado também. */}
           <ul tabIndex={0} aria-label={t("salaDeVideo.pessoas.lista")}
             className="flex shrink-0 gap-2 overflow-x-auto p-0.5 lg:w-56 lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden">
-            {pessoas.map(pessoa => <Quadro key={pessoa.id} pessoa={pessoa} falando={pessoa.id === quemFala} className="aspect-video w-36 shrink-0 lg:w-full"/>)}
+            {pessoas.map(pessoa => <Quadro key={pessoa.id} pessoa={pessoa} falando={pessoa.id === quemFala} aoTirar={aoTirar} className="aspect-video w-36 shrink-0 lg:w-full"/>)}
           </ul>
         </div>
       ) : (
@@ -169,7 +192,7 @@ export function ChamadaNaTela({ estado, horario, aviso, aoDispensarAviso, aoLiga
               "--colunas": grade.colunas, "--linhas": grade.linhas, "--largura": LARGURA_DO_QUADRO,
             } as CSSProperties}>
             {pessoas.map(pessoa => (
-              <Quadro key={pessoa.id} pessoa={pessoa} falando={pessoas.length > 1 && pessoa.id === quemFala} className="sm:aspect-video sm:w-[var(--largura)]"/>
+              <Quadro key={pessoa.id} pessoa={pessoa} falando={pessoas.length > 1 && pessoa.id === quemFala} aoTirar={aoTirar} className="sm:aspect-video sm:w-[var(--largura)]"/>
             ))}
           </ul>
         </div>
@@ -190,8 +213,26 @@ export function ChamadaNaTela({ estado, horario, aviso, aoDispensarAviso, aoLiga
             icone={compartilhando ? MonitorX : MonitorUp} tom={compartilhando ? "emUso" : "comum"}
             aoTocar={compartilhando ? aoPararDeCompartilhar : aoCompartilhar}/>
         )}
+        {painelDaDona && (
+          <BotaoDaSala rotulo={t("salaDeVideo.gestao.abrirPainel")} icone={Settings2} tom={painelAberto ? "emUso" : "comum"}
+            controla={idDoPainel} aberto={painelAberto} aoTocar={() => setPainelAberto(aberto => !aberto)}/>
+        )}
         <BotaoDaSala rotulo={t("salaDeVideo.controles.sair")} icone={LogOut} tom="sair" aoTocar={aoSair}/>
       </div>
+
+      {painelDaDona && (
+        // Fica montado ao fechar: o link recém-criado, que só aparece uma vez, não se perde.
+        <section id={idDoPainel} hidden={!painelAberto} aria-label={t("salaDeVideo.gestao.abrirPainel")}
+          className="absolute inset-x-3 bottom-20 top-3 z-10 overflow-y-auto rounded-2xl border border-white/15 bg-[#1b1714] p-4 shadow-2xl sm:start-auto sm:w-96 md:end-4">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-base font-semibold">{t("salaDeVideo.gestao.abrirPainel")}</h2>
+            <button type="button" onClick={() => setPainelAberto(false)} aria-label={t("salaDeVideo.gestao.fecharPainel")} className="p-2 text-white/80 hover:text-white">
+              <X size={18} aria-hidden="true"/>
+            </button>
+          </div>
+          {painelDaDona}
+        </section>
+      )}
 
       <div ref={sons} hidden>
         {pessoas.map(pessoa => pessoa.voz && <SomDaTrilha key={`voz-${pessoa.id}`} trilha={pessoa.voz} aoSerBloqueado={() => setSomBloqueado(true)}/>)}

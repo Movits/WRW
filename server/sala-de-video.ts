@@ -8,7 +8,7 @@ import {
   FICHA_DA_SALA_VALE_MS, FORMATO_DO_LINK_DE_VISITANTE, FRACAO_DO_AVISO_DO_ORCAMENTO, MINUTOS_PESSOA_POR_MES, NOME_DO_VISITANTE_MAX,
   PESSOAS_POR_SALA_MAX, RECUSAS_DA_SALA, SALA_DURA_MS, TETO_DA_SALA_EM_MINUTOS, papelAbreSala, type PapelNaSala,
 } from "@shared/sala-de-video";
-import { VERSOES_DO_AVISO_DE_GRAVACAO, VERSAO_VIGENTE_DO_AVISO_DE_GRAVACAO } from "@shared/aviso-de-gravacao";
+import { VERSOES_DO_AVISO_DA_SALA, versaoVigenteDoAvisoDaSala } from "@shared/aviso-da-sala";
 import { encontrarContatosEmTexto } from "@shared/contato-em-texto";
 import { criarTeto } from "./assistente-de-texto";
 import { exigirDb } from "./db";
@@ -21,8 +21,8 @@ import {
 /**
  * A sala de vídeo da reunião, o servidor (V1 do estudo
  * docs/arquitetura/sala-de-video.md; decisão do Roberto de 24/11/2026). A tela
- * é a V2 (client/src/pages/SalaDeVideo.tsx); o convite e a entrada de quem não
- * é a dona, a V3; a gravação, a V4.
+ * é a V2; o abrir e a entrada pelas telas, o aviso da sala e o tirar alguém, a
+ * V3; a gravação, a V4.
  *
  * Quem faz o quê:
  * - **abre** a sala só a dona da reunião, e só se for Prata ou acima (silver,
@@ -57,13 +57,18 @@ const salaNaoEncontrada = () => recusa("NOT_FOUND", RECUSAS_DA_SALA.salaNaoEncon
 const reuniaoNaoEncontrada = () => recusa("NOT_FOUND", RECUSAS_DA_SALA.reuniaoNaoEncontrada);
 const linkInvalido = () => recusa("NOT_FOUND", RECUSAS_DA_SALA.linkInvalido);
 
+/** Sem texto aprovado do aviso, participantes e visitantes não entram (shared/aviso-da-sala.ts). */
+function exigirEntradaLiberada(): void {
+  if (versaoVigenteDoAvisoDaSala() === null) throw recusa("PRECONDITION_FAILED", RECUSAS_DA_SALA.entradaFechada);
+}
+
 type Banco = Awaited<ReturnType<typeof exigirDb>>;
 type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
 type BancoOuTransacao = Banco | Transacao;
 
 /** A conta que pede: o papel decide quem abre sala. */
 export type ContaDaSala = { id: number; openId: string; role: string };
-/** O aceite do aviso de gravação, antes de entrar: a versão que a pessoa viu. */
+/** O aceite do aviso da sala, antes de entrar: a versão que a pessoa viu. */
 export type AceiteDoAviso = { aceito: boolean; versao: string };
 /** O que a tela precisa para entrar: o endereço da sala no Daily, a ficha e quando ela vence. */
 export type EntradaNaSala = { salaId: string; url: string; ficha: string; expiraEm: number; papel: PapelNaSala };
@@ -72,6 +77,7 @@ export const ACAO_SALA_ABERTA = "MEETING_ROOM_OPENED";
 export const ACAO_SALA_ENCERRADA = "MEETING_ROOM_ENDED";
 export const ACAO_LINK_DE_VISITANTE_CRIADO = "MEETING_ROOM_GUEST_LINK_CREATED";
 export const ACAO_LINK_DE_VISITANTE_DESLIGADO = "MEETING_ROOM_GUEST_LINK_DISABLED";
+export const ACAO_PESSOA_TIRADA = "MEETING_ROOM_PERSON_REMOVED";
 /** A marca de que a presidência já foi avisada dos 80% do orçamento neste mês (sem conta: é da plataforma). */
 export const ACAO_AVISO_DO_ORCAMENTO = "MEETING_ROOMS_BUDGET_WARNED";
 
@@ -116,9 +122,10 @@ let tetos: {
   visitantePorRede: ReturnType<typeof criarTeto>;
   visitantePorLink: ReturnType<typeof criarTeto>;
   gestao: ReturnType<typeof criarTeto>;
+  remocao: ReturnType<typeof criarTeto>;
 } | null = null;
 
-/** Os tetos: 10 salas por hora por dona; 30 fichas a cada 10 min por conta; o link de visitante, 30 a cada 10 min por rede e 40 por link. */
+/** Os tetos: 10 salas por hora por dona; 30 fichas a cada 10 min por conta; o link de visitante, 30 a cada 10 min por rede e 40 por link. Tirar alguém tem o seu (60), para nunca travar o encerrar. */
 export function tetosDaSala() {
   tetos ??= {
     abertura: criarTeto(10, 60 * 60_000, RECUSAS_DA_SALA.muitosPedidos),
@@ -126,6 +133,7 @@ export function tetosDaSala() {
     visitantePorRede: criarTeto(30, 10 * 60_000, RECUSAS_DA_SALA.muitosPedidos),
     visitantePorLink: criarTeto(40, 10 * 60_000, RECUSAS_DA_SALA.muitosPedidos),
     gestao: criarTeto(30, 10 * 60_000, RECUSAS_DA_SALA.muitosPedidos),
+    remocao: criarTeto(60, 10 * 60_000, RECUSAS_DA_SALA.muitosPedidos),
   };
   return tetos;
 }
@@ -246,9 +254,9 @@ export function gerarSegredoDoLink(): string {
   return crypto.randomBytes(24).toString("base64url");
 }
 
-/** O aceite vale se foi marcado e se a versão é uma das do aviso de gravação. */
+/** O aceite vale se foi marcado e se a versão é uma das do aviso da sala. */
 export function aceiteValido(aviso: AceiteDoAviso | null | undefined): aviso is AceiteDoAviso {
-  return !!aviso && aviso.aceito === true && (VERSOES_DO_AVISO_DE_GRAVACAO as readonly string[]).includes(aviso.versao);
+  return !!aviso && aviso.aceito === true && VERSOES_DO_AVISO_DA_SALA.includes(aviso.versao);
 }
 
 /**
@@ -278,6 +286,7 @@ export function salaAberta(sala: { expiresAt: number; endedAt: number | null }, 
 
 type LinhaDaPresenca = {
   id: string; userId: number | null; tokenIssuedAt: number; tokenExpiresAt: number; leftAt: number | null; openSessionId: string | null;
+  removedAt: number | null;
 };
 
 /**
@@ -287,7 +296,7 @@ type LinhaDaPresenca = {
  * por 10 minutos), e o teto de 8 da própria sala no Daily é a trava de quem já
  * entrou.
  */
-export function ocupaLugar(presenca: Omit<LinhaDaPresenca, "id" | "userId">, agora: number): boolean {
+export function ocupaLugar(presenca: Omit<LinhaDaPresenca, "id" | "userId" | "removedAt">, agora: number): boolean {
   if (presenca.openSessionId !== null) return true;
   return presenca.tokenExpiresAt > agora && (presenca.leftAt === null || presenca.leftAt < presenca.tokenIssuedAt);
 }
@@ -297,6 +306,7 @@ async function presencasDaSala(tx: Transacao, salaId: string): Promise<LinhaDaPr
   return tx.select({
     id: meetingRoomPresences.id, userId: meetingRoomPresences.userId, tokenIssuedAt: meetingRoomPresences.tokenIssuedAt,
     tokenExpiresAt: meetingRoomPresences.tokenExpiresAt, leftAt: meetingRoomPresences.leftAt, openSessionId: meetingRoomPresences.openSessionId,
+    removedAt: meetingRoomPresences.removedAt,
   }).from(meetingRoomPresences).where(eq(meetingRoomPresences.roomId, salaId)).limit(500);
 }
 
@@ -336,15 +346,24 @@ async function emitirFicha(
   pessoa: { salaId: string; sala: string; presencaId: string; nome: string; papel: PapelNaSala; venceEm: number; emitidaEm: number },
 ): Promise<EntradaNaSala> {
   const cliente = fabricaDoCliente(configuracao);
+  let ficha: string;
   try {
-    const ficha = await cliente.emitirFicha({ sala: pessoa.sala, nome: pessoa.nome, idDaPessoa: pessoa.presencaId, dona: pessoa.papel === "owner", expiraEm: pessoa.venceEm });
-    return { salaId: pessoa.salaId, url: cliente.enderecoDaSala(pessoa.sala), ficha, expiraEm: pessoa.venceEm, papel: pessoa.papel };
+    ficha = await cliente.emitirFicha({ sala: pessoa.sala, nome: pessoa.nome, idDaPessoa: pessoa.presencaId, dona: pessoa.papel === "owner", expiraEm: pessoa.venceEm });
   } catch (erro) {
     // A falha que a tela precisa ver é a do Daily; a do banco aqui só vai ao log (a ficha vence sozinha em 10 minutos).
     await devolverLugar(pessoa.presencaId, pessoa.emitidaEm)
       .catch(falha => console.error("[Sala de vídeo] o lugar da ficha que falhou não voltou:", falha instanceof Error ? falha.message : falha));
     throw falhaDoFornecedor(erro);
   }
+  // Enquanto o Daily emitia a ficha, a dona pode ter tirado a pessoa ou
+  // encerrado a sala: a ficha emitida não sai daqui.
+  const db = await exigirDb();
+  const [estado] = await db.select({ removedAt: meetingRoomPresences.removedAt, expiresAt: meetingRooms.expiresAt, endedAt: meetingRooms.endedAt })
+    .from(meetingRoomPresences).innerJoin(meetingRooms, eq(meetingRooms.id, meetingRoomPresences.roomId))
+    .where(and(eq(meetingRoomPresences.id, pessoa.presencaId), eq(meetingRoomPresences.roomId, pessoa.salaId))).limit(1);
+  if (!estado || !salaAberta(estado, Date.now())) throw recusa("PRECONDITION_FAILED", RECUSAS_DA_SALA.salaEncerrada);
+  if (estado.removedAt !== null) throw recusa("FORBIDDEN", RECUSAS_DA_SALA.tiradaDaSala);
+  return { salaId: pessoa.salaId, url: cliente.enderecoDaSala(pessoa.sala), ficha, expiraEm: pessoa.venceEm, papel: pessoa.papel };
 }
 
 // ── abrir a sala ───────────────────────────────────────────────────────────
@@ -417,8 +436,10 @@ export async function abrirSala(conta: ContaDaSala, meetingId: string, prova: Pr
  * A ficha de quem entra com a conta: a dona da sala ou uma participante ATIVA
  * da reunião (R1b), com a reunião visível e a dona ativa. Quem não é nenhuma das
  * duas leva NOT_FOUND, igual à sala que não existe. A participante aceita o
- * aviso de gravação antes; a dona confirma o aviso ao gravar (V4). A conta tem
- * uma presença por sala, reaproveitada a cada ficha.
+ * aviso da sala antes, e sem texto aprovado dele ela não entra; a dona confirma
+ * o aviso de gravação ao gravar (V4). Quem a dona tirou da sala (tirarDaSala)
+ * não recebe outra ficha. A conta tem uma presença por sala, reaproveitada a
+ * cada ficha.
  */
 export async function entrarNaSala(conta: { id: number; openId: string }, salaId: string, aviso: AceiteDoAviso | null): Promise<EntradaNaSala> {
   const configuracao = exigirConfiguracao();
@@ -439,10 +460,12 @@ export async function entrarNaSala(conta: { id: number; openId: string }, salaId
         if (!participacao) throw salaNaoEncontrada();
       }
       if (!salaAberta(sala, agora)) throw recusa("PRECONDITION_FAILED", RECUSAS_DA_SALA.salaEncerrada);
-      const aceito = aceiteValido(aviso);
-      if (papel === "participant" && !aceito) throw recusa("PRECONDITION_FAILED", RECUSAS_DA_SALA.avisoPedido);
+      if (papel === "participant") exigirEntradaLiberada();
       const presencas = await presencasDaSala(tx, sala.id);
       const minha = presencas.find(presenca => presenca.userId === conta.id);
+      if (minha && minha.removedAt !== null) throw recusa("FORBIDDEN", RECUSAS_DA_SALA.tiradaDaSala);
+      const aceito = aceiteValido(aviso);
+      if (papel === "participant" && !aceito) throw recusa("PRECONDITION_FAILED", RECUSAS_DA_SALA.avisoPedido);
       if (presencas.filter(presenca => presenca !== minha && ocupaLugar(presenca, agora)).length >= PESSOAS_POR_SALA_MAX) {
         throw recusa("PRECONDITION_FAILED", RECUSAS_DA_SALA.salaCheia);
       }
@@ -483,20 +506,23 @@ async function salaDoLink(ex: BancoOuTransacao, segredo: string, agora: number, 
  * O que a página do visitante mostra antes de ele digitar o nome: o nome da
  * dona, quando a sala fecha e a versão do aviso a aceitar. Nada da reunião (o
  * título, o resumo, a transcrição): o link é da sala, não da reunião. O link
- * que não existe, foi desligado ou cuja sala fechou responde igual.
+ * que não existe, foi desligado ou cuja sala fechou responde igual. Sem texto
+ * aprovado do aviso, nenhum link abre.
  */
 export async function verLinkDeVisitante(segredo: string, rede: string): Promise<
   { valido: false } | { valido: true; nomeDaDona: string; expiraEm: number; versaoDoAviso: string }
 > {
   exigirConfiguracao();
   tetosDaSala().visitantePorRede.reservar(rede);
+  const versaoDoAviso = versaoVigenteDoAvisoDaSala();
+  if (versaoDoAviso === null) return { valido: false };
   const db = await exigirDb();
   const sala = await salaDoLink(db, segredo, Date.now(), false);
   if (!sala) return { valido: false };
   const [dona] = await db.select({ nome: users.name, displayName: userProfiles.displayName }).from(users)
     .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
     .where(eq(users.openId, sala.ownerId)).limit(1);
-  return { valido: true, nomeDaDona: dona ? nomeDaConta(dona.displayName, dona.nome) : "", expiraEm: sala.expiresAt, versaoDoAviso: VERSAO_VIGENTE_DO_AVISO_DE_GRAVACAO };
+  return { valido: true, nomeDaDona: dona ? nomeDaConta(dona.displayName, dona.nome) : "", expiraEm: sala.expiresAt, versaoDoAviso };
 }
 
 /**
@@ -511,6 +537,7 @@ export async function entrarComoVisitante(segredo: string, nome: string, aviso: 
   tetosAgora.visitantePorRede.reservar(rede);
   if (!FORMATO_DO_LINK_DE_VISITANTE.test(segredo)) throw linkInvalido();
   tetosAgora.visitantePorLink.reservar(hashDoLinkDeVisitante(segredo));
+  exigirEntradaLiberada();
   const nomeLimpo = nomeDoVisitante(nome);
   if (!nomeLimpo) throw recusa("BAD_REQUEST", RECUSAS_DA_SALA.nomeInvalido);
   if (!aceiteValido(aviso)) throw recusa("PRECONDITION_FAILED", RECUSAS_DA_SALA.avisoPedido);
@@ -537,10 +564,11 @@ export async function entrarComoVisitante(segredo: string, nome: string, aviso: 
 /**
  * A dona liga o link de visitante (ou troca o segredo: o link antigo para de
  * abrir na hora). O segredo sai só nesta resposta; o banco guarda o hash. Só
- * na sala aberta.
+ * na sala aberta, e só com o texto do aviso aprovado.
  */
 export async function novoLinkDeVisitante(conta: { id: number; openId: string }, salaId: string, prova: ProvaDaPessoa): Promise<{ segredo: string; expiraEm: number }> {
   exigirConfiguracao();
+  exigirEntradaLiberada();
   tetosDaSala().gestao.reservar(conta.openId);
   const db = await exigirDb();
   const segredo = gerarSegredoDoLink();
@@ -566,6 +594,56 @@ export async function desligarLinkDeVisitante(conta: { id: number; openId: strin
     await tx.update(meetingRooms).set({ guestLinkHash: null }).where(and(eq(meetingRooms.id, sala.id), eq(meetingRooms.ownerId, conta.openId)));
     await tx.insert(auditLogs).values(linhaDeAuditoria(prova, ACAO_LINK_DE_VISITANTE_DESLIGADO, sala.meetingId, { salaId: sala.id }));
   });
+}
+
+// ── tirar alguém da sala (V3) ──────────────────────────────────────────────
+
+/**
+ * A dona tira uma pessoa da sala aberta (nunca ela mesma): a presença não
+ * recebe outra ficha, a que ela tem deixa de ocupar lugar, e o Daily a tira da
+ * chamada. Quem não deixa a conta voltar é este banco; o `ban` do Daily só
+ * reforça (server/daily.ts). O visitante não tem conta para ser reconhecido, e
+ * voltaria pelo mesmo link com outro nome: tirar um visitante também desliga o
+ * link, e a dona cria outro para quem ainda vai entrar.
+ *
+ * A marca é gravada antes do pedido ao Daily. Se ele falhar, a pessoa ainda
+ * pode estar na chamada: a dona recebe SALA_FORNECEDOR_FALHOU e tenta de novo,
+ * o que repete só o pedido ao Daily.
+ */
+export async function tirarDaSala(
+  conta: { id: number; openId: string }, salaId: string, presencaId: string, prova: ProvaDaPessoa,
+): Promise<{ linkDesligado: boolean }> {
+  const configuracao = exigirConfiguracao();
+  tetosDaSala().remocao.reservar(conta.openId);
+  const db = await exigirDb();
+  const agora = Date.now();
+  const feito = await db.transaction(async tx => {
+    const sala = await salaDaDonaTravada(tx, conta.openId, salaId);
+    if (!salaAberta(sala, agora)) throw recusa("PRECONDITION_FAILED", RECUSAS_DA_SALA.salaEncerrada);
+    const [presenca] = await tx.select({ id: meetingRoomPresences.id, role: meetingRoomPresences.role, removedAt: meetingRoomPresences.removedAt })
+      .from(meetingRoomPresences)
+      .where(and(eq(meetingRoomPresences.id, presencaId), eq(meetingRoomPresences.roomId, sala.id), eq(meetingRoomPresences.ownerId, conta.openId)))
+      .limit(1).for("update");
+    if (!presenca || presenca.role === "owner") throw recusa("NOT_FOUND", RECUSAS_DA_SALA.pessoaNaoEncontrada);
+    // Tirar de novo só repete o pedido ao Daily: o link criado depois segue valendo.
+    if (presenca.removedAt !== null) return { sala: sala.providerRoomName, linkDesligado: false };
+    await tx.update(meetingRoomPresences).set({ removedAt: agora, tokenExpiresAt: agora, updatedAt: agora })
+      .where(and(eq(meetingRoomPresences.id, presenca.id), eq(meetingRoomPresences.roomId, sala.id)));
+    const linkDesligado = presenca.role === "guest" && sala.guestLinkHash !== null;
+    if (linkDesligado) {
+      await tx.update(meetingRooms).set({ guestLinkHash: null }).where(and(eq(meetingRooms.id, sala.id), eq(meetingRooms.ownerId, conta.openId)));
+    }
+    await tx.insert(auditLogs).values(linhaDeAuditoria(prova, ACAO_PESSOA_TIRADA, sala.meetingId, {
+      salaId: sala.id, presencaId: presenca.id, papel: presenca.role, linkDesligado,
+    }));
+    return { sala: sala.providerRoomName, linkDesligado };
+  });
+  try {
+    await fabricaDoCliente(configuracao).tirarDaChamada({ sala: feito.sala, idDaPessoa: presencaId });
+  } catch (erro) {
+    throw falhaDoFornecedor(erro);
+  }
+  return { linkDesligado: feito.linkDesligado };
 }
 
 // ── encerrar ───────────────────────────────────────────────────────────────
@@ -608,18 +686,26 @@ export type EstadoDaSala =
     disponivel: true;
     papel: "dona";
     podeAbrir: boolean;
+    /** Há texto aprovado do aviso? Sem ele, só a dona entra, e não há link de visitante. */
+    entradaLiberada: boolean;
     sala: null | {
       id: string; expiraEm: number; linkLigado: boolean;
-      pessoas: { id: string; papel: PapelNaSala; nome: string; naSala: boolean; entrouEm: number | null; saiuEm: number | null }[];
+      pessoas: { id: string; papel: PapelNaSala; nome: string; naSala: boolean; tirada: boolean; entrouEm: number | null; saiuEm: number | null }[];
     };
   }
-  | { disponivel: true; papel: "participante"; podeAbrir: false; sala: null | { id: string; expiraEm: number } };
+  | {
+    disponivel: true; papel: "participante"; podeAbrir: false;
+    /** A versão do aviso a aceitar antes de entrar; null com a entrada fechada. */
+    versaoDoAviso: string | null;
+    sala: null | { id: string; expiraEm: number; tirada: boolean };
+  };
 
 /**
  * O estado da sala de uma reunião, como a conta a vê: sem as variáveis, só
  * `disponivel: false` (a tela some com o botão). A dona vê se pode abrir (Prata
  * ou acima), a sala aberta, se o link de visitante está ligado e quem recebeu
- * ficha, só pelo nome; a participante ativa (R1b) vê só se há sala aberta.
+ * ficha, só pelo nome; a participante ativa (R1b) vê só se há sala aberta, se
+ * a dona a tirou dela e a versão do aviso a aceitar.
  * Quem não é nenhuma das duas leva NOT_FOUND, como a reunião de outra conta.
  */
 export async function estadoDaSala(conta: ContaDaSala, meetingId: string): Promise<EstadoDaSala> {
@@ -642,12 +728,22 @@ export async function estadoDaSala(conta: ContaDaSala, meetingId: string): Promi
   const [sala] = await db.select(colunasDaSala).from(meetingRooms)
     .where(and(eq(meetingRooms.ownerId, reuniao.ownerId), eq(meetingRooms.meetingId, meetingId), isNull(meetingRooms.endedAt), gt(meetingRooms.expiresAt, agora)))
     .orderBy(asc(meetingRooms.createdAt)).limit(1);
-  if (!ehDona) return { disponivel: true, papel: "participante", podeAbrir: false, sala: sala ? { id: sala.id, expiraEm: sala.expiresAt } : null };
-  if (!sala) return { disponivel: true, papel: "dona", podeAbrir: papelAbreSala(conta.role), sala: null };
+  const versaoDoAviso = versaoVigenteDoAvisoDaSala();
+  if (!ehDona) {
+    if (!sala) return { disponivel: true, papel: "participante", podeAbrir: false, versaoDoAviso, sala: null };
+    const [minha] = await db.select({ removedAt: meetingRoomPresences.removedAt }).from(meetingRoomPresences)
+      .where(and(eq(meetingRoomPresences.roomId, sala.id), eq(meetingRoomPresences.userId, conta.id))).limit(1);
+    return {
+      disponivel: true, papel: "participante", podeAbrir: false, versaoDoAviso,
+      sala: { id: sala.id, expiraEm: sala.expiresAt, tirada: !!minha && minha.removedAt !== null },
+    };
+  }
+  const daDona = { disponivel: true, papel: "dona", podeAbrir: papelAbreSala(conta.role), entradaLiberada: versaoDoAviso !== null } as const;
+  if (!sala) return { ...daDona, sala: null };
   const linhas = await db.select({
     id: meetingRoomPresences.id, role: meetingRoomPresences.role, guestName: meetingRoomPresences.guestName,
     openSessionId: meetingRoomPresences.openSessionId, joinedAt: meetingRoomPresences.joinedAt, leftAt: meetingRoomPresences.leftAt,
-    nome: users.name, displayName: userProfiles.displayName, ativa: users.isActive,
+    removedAt: meetingRoomPresences.removedAt, nome: users.name, displayName: userProfiles.displayName, ativa: users.isActive,
   }).from(meetingRoomPresences)
     .leftJoin(users, eq(users.id, meetingRoomPresences.userId))
     .leftJoin(userProfiles, eq(userProfiles.userId, meetingRoomPresences.userId))
@@ -655,7 +751,7 @@ export async function estadoDaSala(conta: ContaDaSala, meetingId: string): Promi
     .orderBy(asc(meetingRoomPresences.createdAt))
     .limit(200);
   return {
-    disponivel: true, papel: "dona", podeAbrir: papelAbreSala(conta.role),
+    ...daDona,
     sala: {
       id: sala.id, expiraEm: sala.expiresAt, linkLigado: sala.guestLinkHash !== null,
       pessoas: linhas.map(linha => ({
@@ -663,6 +759,7 @@ export async function estadoDaSala(conta: ContaDaSala, meetingId: string): Promi
         // A conta desativada não mostra nome; o visitante, o que digitou.
         nome: linha.role === "guest" ? linha.guestName ?? "" : linha.ativa ? nomeDaConta(linha.displayName, linha.nome) : "",
         naSala: linha.openSessionId !== null,
+        tirada: linha.removedAt !== null,
         entrouEm: linha.joinedAt === null ? null : Number(linha.joinedAt),
         saiuEm: linha.leftAt === null ? null : Number(linha.leftAt),
       })),

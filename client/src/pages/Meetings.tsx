@@ -23,6 +23,7 @@ import { MapaMentalDaReuniao } from "@/components/MapaMental";
 import { EmailDeRetorno, useGuardaDoEmailDeRetorno } from "@/components/EmailDeRetorno";
 import { CompartilharReuniao } from "@/components/CompartilharReuniao";
 import { ParticipantesDaReuniao } from "@/components/ParticipantesDaReuniao";
+import { SalaNaReuniao } from "@/components/sala/SalaNaReuniao";
 import { CompartilhadasComigo } from "@/components/CompartilhadasComigo";
 import { EquipesComigo } from "@/components/EquipesComigo";
 import { falasComJuntadas, nomesComJuntadas } from "@shared/vozes-no-texto";
@@ -1436,6 +1437,8 @@ function MeetingDetail({ meetingId, onBack, aoExcluir, aoAbrirALixeira, etiqueta
     {/* Os detalhes (H7c): etiquetas, "Onde foi", contato e contexto, em qualquer estado da reunião. Só a dona: o link aberto não os tem. */}
     <DetalhesDaReuniao meetingId={meetingId} etiquetasSugeridas={etiquetasSugeridas}
       detalhes={{ titulo: meeting.title, etiquetas: meeting.etiquetas, ondeFoi: meeting.ondeFoi, contato: meeting.contato, contexto: meeting.contexto }}/>
+    {/* A sala de vídeo (V3), em qualquer estado da reunião, como no servidor. Sem as variáveis do Daily, não aparece. */}
+    <SalaNaReuniao meetingId={meetingId}/>
     {/* Só reunião pronta tem link aberto: o servidor recusa as outras. */}
     {meeting.status === "ready" && <CompartilharReuniao meetingId={meetingId} titulo={meeting.title} token={meeting.shareToken ?? null}
       linkMostraNomes={!!meeting.linkMostraNomes} temNomes={Object.keys(vozesDaDona.nomes).length > 0}

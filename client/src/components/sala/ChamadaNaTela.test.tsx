@@ -19,7 +19,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 const trilha = (id: string, facingMode?: string) => ({ id, getSettings: () => ({ facingMode }) }) as unknown as MediaStreamTrack;
 const pessoa = (id: string, parte: Partial<PessoaNaSala> = {}): PessoaNaSala => ({
-  id, nome: `Pessoa ${id}`, local: false, camera: null, cameraLigada: false, microfoneLigado: true, voz: null, tela: null, somDaTela: null, ...parte,
+  id, presenca: null, nome: `Pessoa ${id}`, local: false, camera: null, cameraLigada: false, microfoneLigado: true, voz: null, tela: null, somDaTela: null, ...parte,
 });
 const EU = pessoa("eu", { nome: "Clara", local: true });
 
@@ -33,6 +33,34 @@ function abrir(parte: Partial<EstadoDaChamada> = {}, outras: Partial<Parameters<
   return { ...tela, ...acoes };
 }
 const quadros = () => within(screen.getByRole("list", { name: "Pessoas na sala" })).getAllByRole("listitem");
+
+describe("o que só a dona tem (V3)", () => {
+  it("o Tirar aparece só nos quadros com presença e leva a certa, mesmo com nomes iguais", () => {
+    const aoTirar = vi.fn();
+    abrir({ pessoas: [EU, pessoa("b", { nome: "Ana", presenca: "p-b" }), pessoa("c", { nome: "Ana", presenca: "p-c" })] }, { aoTirar });
+    const [eu, , outra] = quadros();
+    expect(within(eu).queryByRole("button")).not.toBeInTheDocument();
+    fireEvent.click(within(outra).getByRole("button", { name: "Tirar Ana da sala" }));
+    expect(aoTirar.mock.calls).toEqual([[{ presenca: "p-c", nome: "Ana" }]]);
+  });
+
+  it("sem as ações da dona, não há Tirar nem painel", () => {
+    abrir({ pessoas: [EU, pessoa("b", { presenca: "p-b" })] });
+    expect(screen.queryByRole("button", { name: /Tirar/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Gerenciar a sala" })).not.toBeInTheDocument();
+  });
+
+  it("fechar o painel não o desmonta: o link recém-criado, que só aparece uma vez, continua lá", () => {
+    abrir({}, { painelDaDona: <input aria-label="link" defaultValue="link-novo"/> });
+    const botao = screen.getByRole("button", { name: "Gerenciar a sala" });
+    fireEvent.click(botao);
+    const campo = screen.getByRole("textbox", { name: "link" });
+    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    expect(campo).not.toBeVisible();
+    fireEvent.click(botao);
+    expect(screen.getByRole("textbox", { name: "link" })).toBe(campo);
+  });
+});
 
 describe("as pessoas", () => {
   it("cada uma com o nome, a própria marcada com (você), e a conta sem nome como Participante", () => {

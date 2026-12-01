@@ -5,9 +5,10 @@ import type { EstadoDaChamada, FimDaChamada } from "@/lib/sala-do-daily";
 import { RECUSAS_DA_SALA } from "@shared/sala-de-video";
 
 /**
- * A página da sala de vídeo (V2), com o servidor, os aparelhos e a chamada
- * dublados: o que cada resposta do servidor mostra, quem entra nesta etapa, o
- * que vai ao entrar, e que nada do servidor derruba uma chamada em curso.
+ * A página da sala de vídeo (V2 e V3), com o servidor, os aparelhos e a chamada
+ * dublados: o que cada resposta do servidor mostra, quem entra e com que
+ * aceite, o que vai ao entrar, o que só a dona tem na chamada, e que nada do
+ * servidor derruba uma chamada em curso.
  */
 
 class FalhaAoEntrarDuble extends Error {
@@ -28,6 +29,18 @@ const duble = vi.hoisted(() => ({
   carregadaComoSala: true,
   fazChamada: true,
   recarregar: vi.fn(),
+  textos: {} as Record<string, string>,
+}));
+vi.mock("@/lib/texto-do-aviso-da-sala", () => ({
+  textoDoAvisoDaSala: (versao: string | null) => (versao === null ? null : duble.textos[versao] ?? null),
+}));
+vi.mock("@/components/sala/GestaoDaSala", () => ({
+  GestaoDaSala: ({ meetingId, aoEncerrar }: { meetingId: string; aoEncerrar: () => void }) => (
+    <button type="button" data-testid="gestao" data-reuniao={meetingId} onClick={aoEncerrar}>encerrar</button>
+  ),
+  ConfirmarTirar: ({ salaId, pessoa, aoFechar }: { salaId: string; pessoa: { presenca: string; nome: string }; aoFechar: () => void }) => (
+    <button type="button" data-testid="confirmar-tirar" data-sala={salaId} data-presenca={pessoa.presenca} onClick={aoFechar}>{pessoa.nome}</button>
+  ),
 }));
 vi.mock("@/lib/trpc", () => ({
   trpc: {
@@ -53,13 +66,17 @@ vi.mock("@/lib/sala-do-daily", () => ({
   navegadorFazChamada: () => duble.fazChamada,
   get FalhaAoEntrar() { return FalhaAoEntrarDuble; },
 }));
-const { default: SalaDeVideo, fraseDaFalha } = await import("./SalaDeVideo");
+const { default: SalaDeVideo } = await import("./SalaDeVideo");
+const { fraseDaFalha } = await import("@/components/sala/PartesDaSala");
 
 const REUNIAO = "8b1f6a2e-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
 const SALA = { id: "0d1e2f3a-4b5c-4d6e-8f70-112233445566", expiraEm: new Date(2026, 10, 30, 21, 30).getTime(), linkLigado: false, pessoas: [] };
-const DA_DONA = { disponivel: true, papel: "dona", podeAbrir: true, sala: SALA };
+const DA_DONA = { disponivel: true, papel: "dona", podeAbrir: true, entradaLiberada: false, sala: SALA };
+const DA_PARTICIPANTE = {
+  disponivel: true, papel: "participante", podeAbrir: false, versaoDoAviso: "sala-teste", sala: { id: SALA.id, expiraEm: SALA.expiraEm, tirada: false },
+};
 const CHAMADA: EstadoDaChamada = {
-  pessoas: [{ id: "eu", nome: "Clara", local: true, camera: null, cameraLigada: false, microfoneLigado: true, voz: null, tela: null, somDaTela: null }],
+  pessoas: [{ id: "eu", presenca: null, nome: "Clara", local: true, camera: null, cameraLigada: false, microfoneLigado: true, voz: null, tela: null, somDaTela: null }],
   quemFala: null, reconectando: false, podeCompartilhar: true,
 };
 const PRONTO = { ligado: true, id: "padrao", situacao: "pronto", trilha: null };
@@ -77,6 +94,7 @@ beforeEach(() => {
   responder({ data: DA_DONA });
   Object.assign(duble, {
     opcoesDaConsulta: [], aparelhosAtivos: [], telaAcesa: [], carregadaComoSala: true, fazChamada: true,
+    textos: { "sala-teste": "Texto fictício do aviso, só do teste." },
     situacao: { fase: "antessala", erro: null },
     aparelhos: { camera: { ...PRONTO, id: "cam" }, microfone: { ...PRONTO, id: "mic" } },
   });
@@ -101,7 +119,8 @@ describe("quem entra", () => {
     const [pedirFicha, aparelhos] = duble.chamada.entrar.mock.calls[0];
     expect(aparelhos).toEqual({ camera: { ligada: true, id: "cam" }, microfone: { ligado: true, id: "mic" } });
     await pedirFicha();
-    expect(duble.mutateAsync).toHaveBeenCalledWith({ salaId: SALA.id });
+    // A dona não aceita o aviso para entrar: ela confirma o de gravação ao gravar (V4).
+    expect(duble.mutateAsync).toHaveBeenCalledWith({ salaId: SALA.id, aviso: null });
     // Pausada sem internet, a ficha cancelada seria pedida quando a rede voltasse.
     expect(duble.opcoesDaFicha).toEqual({ networkMode: "always" });
   });
@@ -118,13 +137,116 @@ describe("quem entra", () => {
     expect(duble.chamada.entrar.mock.calls[1][1]).toMatchObject({ camera: { ligada: false }, microfone: { ligado: false } });
   });
 
-  it("o participante ainda não entra (V3): lê que a sala não está disponível, sem pedir câmera, e volta para a reunião dele", () => {
-    responder({ data: { disponivel: true, papel: "participante", podeAbrir: false, sala: { id: SALA.id, expiraEm: SALA.expiraEm } } });
+});
+
+describe("a participante (V3)", () => {
+  const entrarNaSala = () => screen.queryByRole("button", { name: "Entrar na sala" });
+
+  it("lê e aceita o aviso antes de qualquer câmera ou microfone, e a versão aceita vai com o pedido da ficha", async () => {
+    responder({ data: DA_PARTICIPANTE });
     abrir();
-    expect(screen.getByRole("status")).toHaveTextContent("A sala de vídeo ainda não está disponível.");
-    expect(screen.queryByRole("button", { name: "Entrar na sala" })).not.toBeInTheDocument();
+    expect(screen.getByText("Texto fictício do aviso, só do teste.")).toBeInTheDocument();
+    expect(entrarNaSala()).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Li e aceito este aviso" }));
+    expect(duble.aparelhosAtivos).not.toContain(true);
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(duble.aparelhosAtivos.at(-1)).toBe(true);
+
+    fireEvent.click(entrarNaSala()!);
+    await duble.chamada.entrar.mock.calls.at(-1)![0]();
+    expect(duble.mutateAsync).toHaveBeenLastCalledWith({ salaId: SALA.id, aviso: { aceito: true, versao: "sala-teste" } });
+  });
+
+  it("se a versão do aviso mudar, os aparelhos fecham e ela aceita de novo", () => {
+    responder({ data: DA_PARTICIPANTE });
+    const { rerender } = abrir();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(duble.aparelhosAtivos.at(-1)).toBe(true);
+    duble.textos["sala-teste-2"] = "Outro texto fictício.";
+    responder({ data: { ...DA_PARTICIPANTE, versaoDoAviso: "sala-teste-2" } });
+    rerender(<Route path="/sala/:id" component={SalaDeVideo}/>);
+    expect(screen.getByText("Outro texto fictício.")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(duble.aparelhosAtivos.at(-1)).toBe(false);
+    expect(entrarNaSala()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["sem texto aprovado", null],
+    ["com uma versão que esta página não conhece", "sala-nova"],
+  ])("%s, não entra nem abre aparelho, e volta para a reunião dela", (_caso, versaoDoAviso) => {
+    responder({ data: { ...DA_PARTICIPANTE, versaoDoAviso } });
+    abrir();
+    expect(screen.getByRole("status")).toHaveTextContent("Por enquanto, só quem abriu a sala pode entrar.");
+    expect(entrarNaSala()).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(duble.aparelhosAtivos).not.toContain(true);
     expect(screen.getByRole("link", { name: "Voltar para a reunião" })).toHaveAttribute("href", `/reunioes-compartilhadas/${REUNIAO}`);
+  });
+
+  it("tirada da sala, lê isso, sem aviso nem câmera", () => {
+    responder({ data: { ...DA_PARTICIPANTE, sala: { ...DA_PARTICIPANTE.sala, tirada: true } } });
+    abrir();
+    expect(screen.getByRole("status")).toHaveTextContent("Quem abriu esta sala tirou o seu acesso a ela.");
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(duble.aparelhosAtivos).not.toContain(true);
+  });
+
+  it("na chamada, não tem o painel da dona nem o Tirar, nem se a tela receber um id de presença", () => {
+    responder({ data: DA_PARTICIPANTE });
+    duble.situacao = { fase: "dentro", estado: { ...CHAMADA, pessoas: [...CHAMADA.pessoas, { ...CHAMADA.pessoas[0], id: "b", presenca: "presenca-b", nome: "Bia", local: false }] } };
+    abrir();
+    expect(screen.queryByTestId("gestao")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Gerenciar a sala" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tirar Bia da sala" })).not.toBeInTheDocument();
+  });
+});
+
+describe("a dona na chamada (V3)", () => {
+  const comBia = { ...CHAMADA, pessoas: [...CHAMADA.pessoas, { ...CHAMADA.pessoas[0], id: "b", presenca: "presenca-b", nome: "Bia", local: false }] };
+
+  it("o Tirar do quadro pede a confirmação daquela presença, naquela sala, mesmo se a consulta sumir", () => {
+    duble.situacao = { fase: "dentro", estado: comBia };
+    const { rerender } = abrir();
+    responder({ isError: true, error: { message: "x", data: { code: "INTERNAL_SERVER_ERROR" } } });
+    rerender(<Route path="/sala/:id" component={SalaDeVideo}/>);
+    expect(screen.queryByTestId("confirmar-tirar")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tirar Bia da sala" }));
+    expect(screen.getByTestId("confirmar-tirar")).toHaveAttribute("data-presenca", "presenca-b");
+    expect(screen.getByTestId("confirmar-tirar")).toHaveAttribute("data-sala", SALA.id);
+    fireEvent.click(screen.getByTestId("confirmar-tirar"));
+    expect(screen.queryByTestId("confirmar-tirar")).not.toBeInTheDocument();
+  });
+
+  it("sair da chamada com a confirmação aberta não a deixa esperando a volta", () => {
+    duble.situacao = { fase: "dentro", estado: comBia };
+    const { rerender } = abrir();
+    const deNovo = () => rerender(<Route path="/sala/:id" component={SalaDeVideo}/>);
+    fireEvent.click(screen.getByRole("button", { name: "Tirar Bia da sala" }));
+    expect(screen.getByTestId("confirmar-tirar")).toBeInTheDocument();
+    duble.situacao = { fase: "saiu", fim: null };
+    deNovo();
+    duble.situacao = { fase: "dentro", estado: comBia };
+    deNovo();
+    expect(screen.queryByTestId("confirmar-tirar")).not.toBeInTheDocument();
+  });
+
+  it("o painel abre e fecha sem sair da chamada, e encerrar por ele sai dela", () => {
+    duble.situacao = { fase: "dentro", estado: CHAMADA };
+    abrir();
+    const botao = screen.getByRole("button", { name: "Gerenciar a sala" });
+    expect(screen.getByTestId("gestao")).not.toBeVisible();
+    fireEvent.click(botao);
+    expect(botao).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("gestao")).toBeVisible();
+    expect(screen.getByTestId("gestao")).toHaveAttribute("data-reuniao", REUNIAO);
+    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    expect(screen.getByTestId("gestao")).not.toBeVisible();
+    expect(duble.chamada.sair).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("gestao"));
+    expect(duble.chamada.sair).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -212,8 +334,9 @@ describe("antes da chamada", () => {
 
   it("cada fim tem a frase dele, e o cancelamento não vira erro", () => {
     const t = (chave: string) => chave;
-    expect((["encerrada", "cheia", "conexao", "erro"] as const).map(fim => fraseDaFalha(new FalhaAoEntrarDuble(fim), t))).toEqual([
-      "salaDeVideo.erros.salaEncerrada", "salaDeVideo.erros.salaCheia", "salaDeVideo.estados.conexaoPerdida", "salaDeVideo.estados.chamadaFalhou",
+    expect((["encerrada", "fora", "cheia", "conexao", "erro"] as const).map(fim => fraseDaFalha(new FalhaAoEntrarDuble(fim), t))).toEqual([
+      "salaDeVideo.erros.salaEncerrada", "salaDeVideo.estados.fora", "salaDeVideo.erros.salaCheia",
+      "salaDeVideo.estados.conexaoPerdida", "salaDeVideo.estados.chamadaFalhou",
     ]);
     expect(fraseDaFalha(new FalhaAoEntrarDuble("cancelada"), t)).toBe("");
   });

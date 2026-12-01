@@ -6,10 +6,12 @@ implementar (reuniões online no próprio app)", com o Nicolas, passado pelo Rob
 em 16/11. O cartão ainda diz WRW. O nome na tela passou a MarquesaMatch em 23/11 e, pela
 confirmação da Cris em 24/11, passa a **Marquesa Global Match** (a troca no código está na
 PR #246); o WRW segue no domínio (`wrwglobal.org`) e na infraestrutura. **A V1 (o
-servidor) está na `main` desde 26/11 (PR #268), e a V2 (a tela) está na PR da branch
-`feat/sala-de-video-v2`**, as duas com o Daily dublado nos testes: a conta no Daily ainda
-não existe. O que cada uma fez diferente do estudo está em "A V1 no código" e "A V2 no
-código", no fim. A V3 e o resto ainda não existem.
+servidor) está na `main` desde 26/11 (PR #268), a V2 (a tela) está na PR #289, e a V3
+(abrir, entrar, convidar e tirar) está na PR da branch `feat/sala-de-video-v3`, que depende
+dela**, as três com o Daily dublado nos testes: a conta no Daily ainda não existe. O que
+cada uma fez diferente do estudo está em "A V1 no código", "A V2 no código" e "A V3 no
+código", no fim. **O texto do aviso da sala, da Cris, ainda não chegou: até lá, só a dona
+entra** (ver "A V3 no código"). A V4 e o resto ainda não existem.
 
 Os preços e as regiões foram vistos nas páginas oficiais dos fornecedores em 24/11/2026,
 em dólar, sem impostos nem câmbio, e mudam sem aviso: confira de novo antes de contratar.
@@ -439,6 +441,9 @@ A V1 começa depois que a R1b entrar na `main`, como decidido.
 
 ## Aviso e consentimento
 
+(Na V3, o aviso de quem entra ficou separado do de quem grava, em
+`shared/aviso-da-sala.ts`; ver "A V3 no código".)
+
 Como no gravador: o aviso de gravação é o mesmo, versionado em
 `shared/aviso-de-gravacao.ts`, com a versão gravada em `consent_notice_version` da
 reunião, e a dona confirma, ao gravar, que as pessoas que falam autorizaram (ponto 1 do
@@ -598,6 +603,11 @@ compartilhar a tela, em 26/11. Ficam estas:
    aberto já pode ter?
 3. **O teto do orçamento:** recusar sala nova ao chegar no teto, como proposto, ou só
    avisar a administração?
+4. **O texto do aviso da sala**, da Cris, para os participantes com conta e os visitantes
+   sem conta. Sem ele, a entrada dessas pessoas fica fechada. O Nicolas perguntou ao
+   Roberto no grupo em 01/12, às 09:32.
+5. **Tirar um visitante desliga o link de visitante**, como a V3 faz, ou não? (Ver "A V3 no
+   código".)
 
 ## A V1 no código
 
@@ -679,16 +689,78 @@ escolher:
 aparelho; a CSP numa chamada inteira; o fim das 2 horas e a sala encerrada, como a tela os
 recebe; a volta depois de uma queda da rede; e o iPhone e o Android.
 
-## Fontes (vistas em 24/11/2026; as marcadas, em 29 e 30/11)
+## A V3 no código
+
+A V3 põe o cartão da sala na reunião da dona e na página da participante
+(`client/src/components/sala/SalaNaReuniao.tsx`), o painel da dona
+(`GestaoDaSala.tsx`, no cartão e dentro da chamada), a entrada das participantes em
+`/sala/{id}` e a página pública do visitante, `/visitante-da-sala`
+(`client/src/pages/VisitanteDaSala.tsx`). No servidor, entra o tirar alguém. Onde precisou
+escolher:
+
+- **Sem o texto da Cris, só a dona entra, e quem recusa é o servidor.** A lista de versões
+  do aviso da sala (`shared/aviso-da-sala.ts`) está vazia. Com ela vazia, participante e
+  visitante não recebem ficha (`SALA_ENTRADA_FECHADA`), a dona não cria link, e um link
+  criado antes não abre. O aviso de gravação não serve no lugar: ele fala com quem grava.
+  A versão e o texto entram juntos (`client/src/lib/texto-do-aviso-da-sala.ts`, com teste);
+  a frase da caixa, "Li e aceito este aviso", também é para a Cris conferir. A câmera e o
+  microfone só abrem depois do aceite, e a presença guarda a versão e a hora dele, no
+  pedido da ficha.
+- **O segredo do link vai depois do `#`** (`/visitante-da-sala#<segredo>`), parte que o
+  navegador não manda ao servidor nem no `Referer`. A página a tira do endereço assim que
+  abre, antes de carregar o SDK (o relatório de erros dele poderia levar o endereço), e a
+  guarda só naquela aba, para recarregar não perder o convite. `verLinkDeVisitante` era uma
+  consulta na V1 e virou mutação: a consulta do tRPC vai por GET, com o segredo no endereço
+  do pedido, que poderia parar no log. O link aparece à dona uma vez, ao criar; depois, só
+  dá para trocar ou desligar.
+- **O link sem senha e a recusa de sala nova no teto do orçamento** seguem a V1. O Roberto
+  ainda pode vetar as duas.
+- **Os limites de tentativas são os da V1:** 30 a cada 10 minutos por rede e 40 por link,
+  em memória (zeram a cada deploy). Conferir o link e entrar gastam o limite da rede; entrar
+  também gasta o do link. Quem está na mesma rede divide o limite. Tirar alguém tem o seu
+  (60 a cada 10 minutos por dona), para as remoções nunca travarem o encerrar.
+- **Tirar alguém** usa o `POST /rooms/{nome}/eject` do Daily, com o id da presença em
+  `user_ids` e `ban: true`. A documentação não diz quanto tempo o `ban` dura, nem se ele
+  barra outra ficha com o mesmo id. Por isso quem não deixa a conta voltar é o nosso banco:
+  a coluna `removed_at` da presença (migração `tirar-da-sala`), conferida antes de pedir a
+  ficha ao Daily e de novo antes de entregá-la. Se o Daily falhar, a marca já vale, a
+  dona vê o erro e o "Tirar" repete o pedido. A auditoria guarda o id da presença, e não
+  o nome.
+- **Tirar um visitante também desliga o link** (vetável): sem conta, não há como reconhecer
+  quem volta pelo mesmo link com outro nome. A confirmação avisa antes. Quem ainda vai
+  entrar precisa de um link novo. Um visitante que já tinha outra ficha ainda pode usá-la
+  nos 10 minutos dela: aparece como outra pessoa, e a dona a tira também.
+- **O id da presença das outras pessoas só chega à tela da dona**, e é por ele que o "Tirar"
+  do quadro acerta a pessoa quando há dois nomes iguais. O SDK conhece esse id em todos os
+  aparelhos, mas ele é aleatório, e só a dona consegue tirar alguém.
+- **Quem é tirado lê que saiu da sala ou que ela foi encerrada:** o que o SDK recebe quando
+  a sala é apagada só a conta de verdade prova, e a frase não afirma o que não sabe.
+- **Sair da reunião não tira da chamada:** quem a dona remove da reunião, ou quem sai dela,
+  não recebe outra ficha (V1), mas fica na chamada em que já está até a dona tirar, a
+  pessoa sair ou a sala fechar. Voltar atrás no "Tirar" também não existe: a pessoa só
+  entra de novo em outra sala.
+- **A situação de cada pessoa na lista** ("na sala", "saiu") vem do webhook. Sem
+  `DAILY_WEBHOOK_SEGREDO`, aparece só "recebeu acesso", e todo mundo continua na lista.
+- **Os cabeçalhos** da V2 valem também em `/visitante-da-sala`, só nesse caminho exato, e o
+  `frame-src` segue `'none'`. A página é pública e tem o `noindex`.
+
+**Só a conta de verdade prova,** além do que está na V2: a pessoa tirada sair na hora, o
+`ban` com a mesma ficha e com uma nova, o que o SDK recebe ao ser tirado e quando a sala é
+apagada, o `eject` de quem não está na chamada, se ele pede plano pago e se o `user_id` da
+ficha chega ao SDK como o id da presença.
+
+## Fontes (vistas em 24/11/2026; as marcadas, em 29 e 30/11 e em 01/12)
 
 - Daily: [preços](https://www.daily.co/pricing/video-sdk/) (de novo em 29/11),
   [CSP](https://docs.daily.co/docs/guides/privacy-and-security/content-security-policy) (29/11),
   [rede e TURN](https://docs.daily.co/docs/guides/privacy-and-security/corporate-firewalls-nats-allowed-ip-list) (29/11),
   [compartilhar a tela](https://docs.daily.co/docs/daily-js/features/screen-sharing) (29/11),
   [navegadores](https://docs.daily.co/reference/daily-js/static-methods/supported-browser) (29/11),
-  [erros](https://docs.daily.co/reference/daily-js/events/error-events) (29/11),
+  [erros](https://docs.daily.co/reference/daily-js/events/error-events) (29/11 e 01/12),
   [opções da chamada](https://docs.daily.co/reference/daily-js/types/daily-call-options) (30/11),
   [estado das trilhas](https://docs.daily.co/reference/daily-js/types/daily-track-state) (30/11),
+  [tirar da chamada](https://docs.daily.co/reference/rest-api/rooms/eject) (01/12),
+  [ficha](https://docs.daily.co/reference/rest-api/meeting-tokens/create-meeting-token) (01/12),
   [região por sala](https://docs.daily.co/reference/rest-api/your-domain/config),
   [bucket da gravação](https://docs.daily.co/reference/rest-api/your-domain/set-domain-config),
   [WebView do iPhone](https://www.daily.co/blog/how-to-load-an-external-html-file-in-an-ios-app),

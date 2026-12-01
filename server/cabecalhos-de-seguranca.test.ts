@@ -9,19 +9,26 @@ import { cspPorPagina, permissoesDaPagina, securityHeadersMiddleware } from "./_
 
 /**
  * Os cabeçalhos que mudam com a página (V2 da sala de vídeo), num Express de
- * verdade, montados como no index.ts. Só /sala/{id} ganha o código do Daily no
- * script-src e a câmera; o resto do site fica como estava: script-src só 'self',
+ * verdade, montados como no index.ts. Só /sala/{id} e a página do visitante
+ * (V3, /visitante-da-sala) ganham o código do Daily no script-src e a câmera; o
+ * resto do site fica como estava: script-src só 'self',
  * que o exame de produção confere na página inicial, e a câmera proibida.
  */
 
 const ID = "8b1f6a2e-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
 
-/** São a página da sala para o wouter (`/sala/:id`): maiúsculas, barra no fim, busca e letra codificada não mudam isso. */
-const DA_SALA = [`/sala/${ID}`, `/sala/${ID}/`, `/SALA/${ID}`, `/sala/${ID}?x=1`, "/sala/qualquer", `/%73ala/${ID}`];
+/** São as páginas da sala para o wouter (`/sala/:id` e `/visitante-da-sala`): maiúsculas, barra no fim, busca e letra codificada não mudam isso. */
+const DA_SALA = [
+  `/sala/${ID}`, `/sala/${ID}/`, `/SALA/${ID}`, `/sala/${ID}?x=1`, "/sala/qualquer", `/%73ala/${ID}`,
+  "/visitante-da-sala", "/visitante-da-sala/", "/Visitante-Da-Sala", "/visitante-da-sala?x=1", "/%76isitante-da-sala",
+];
 
 /** Parecem, mas não são: se uma ganhasse a exceção, ela sairia da página da sala. */
 const FORA_DA_SALA = [
   "/", "/login", "/meetings", `/meetings/${ID}`, "/gravar", "/r/token", "/sala", "/sala/", `/sala/${ID}/outra`,
+  // O segredo do visitante nunca vai no caminho: com ele ali, a página nem existe.
+  "/visitante-da-sala/segredo", "/visitante-da-sala2", "/x/visitante-da-sala", "/visitante", "/%2576isitante-da-sala",
+  "/api/trpc/salaDeVideo.verLinkDeVisitante",
   `/salas/${ID}`, `/sala-de-video/${ID}`, `/x/sala/${ID}`, "/?voltar=/sala/x", `/%2573ala/${ID}`, `/sala%2F${ID}`,
   "/api/trpc/salaDeVideo.estado", "/api/sala-de-video/avisos",
 ];

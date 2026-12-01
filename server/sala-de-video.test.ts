@@ -3,7 +3,15 @@ import { TRPCError } from "@trpc/server";
 import {
   MINUTOS_PESSOA_POR_MES, PESSOAS_POR_SALA_MAX, RECUSAS_DA_SALA, SALA_DURA_MS, TETO_DA_SALA_EM_MINUTOS, papelAbreSala,
 } from "@shared/sala-de-video";
-import { VERSAO_VIGENTE_DO_AVISO_DE_GRAVACAO } from "@shared/aviso-de-gravacao";
+import { VERSOES_DO_AVISO_DE_GRAVACAO } from "@shared/aviso-de-gravacao";
+
+// A lista real está vazia até o texto da Cris chegar. Os testes de quem entra
+// usam uma versão fictícia, e os da entrada fechada a esvaziam.
+const avisoDaSala = vi.hoisted(() => ({ versoes: ["sala-teste"] as string[] }));
+vi.mock("@shared/aviso-da-sala", () => ({
+  get VERSOES_DO_AVISO_DA_SALA() { return avisoDaSala.versoes; },
+  versaoVigenteDoAvisoDaSala: () => avisoDaSala.versoes[avisoDaSala.versoes.length - 1] ?? null,
+}));
 
 process.env.JWT_SECRET ??= "jwt-secret-somente-para-testes";
 
@@ -11,19 +19,19 @@ process.env.JWT_SECRET ??= "jwt-secret-somente-para-testes";
  * As regras da sala de vídeo (V1) que não precisam de banco: a conta do
  * orçamento, quem ocupa lugar, o nome do visitante, o aceite do aviso, o papel
  * que abre sala e as recusas que acontecem ANTES do banco (sem as variáveis,
- * Bronze, link fora do formato). O caminho inteiro, com banco, está em
+ * Bronze, link fora do formato, a entrada fechada da V3). O caminho inteiro, com banco, está em
  * server/sala-de-video.integracao.test.ts.
  */
 
 const {
-  aceiteValido, abrirSala, entrarComoVisitante, entrarNaSala, estadoDaSala, mesDoOrcamento, minutosPessoaDoMes, nomeDoVisitante, ocupaLugar,
-  orcamentoComportaOutraSala, segundosCobrados, verLinkDeVisitante,
+  aceiteValido, abrirSala, entrarComoVisitante, entrarNaSala, estadoDaSala, mesDoOrcamento, minutosPessoaDoMes, nomeDoVisitante, novoLinkDeVisitante,
+  ocupaLugar, orcamentoComportaOutraSala, segundosCobrados, tetosDaSala, tirarDaSala, verLinkDeVisitante,
 } = await import("./sala-de-video");
 
 const PROVA = { userId: 7, ipAddress: "203.0.113.1", userAgent: "vitest" };
 const REUNIAO = "0b6f2c1e-1111-4222-8333-944445555666";
 const SEGREDO_VALIDO = "A".repeat(32);
-const AVISO = { aceito: true, versao: VERSAO_VIGENTE_DO_AVISO_DE_GRAVACAO };
+const AVISO = { aceito: true, versao: "sala-teste" };
 
 async function recusa(promessa: Promise<unknown>): Promise<TRPCError> {
   try {
@@ -37,6 +45,7 @@ async function recusa(promessa: Promise<unknown>): Promise<TRPCError> {
 
 const ambienteAntes = { ...process.env };
 beforeEach(() => {
+  avisoDaSala.versoes = ["sala-teste"];
   delete process.env.DAILY_API_KEY;
   delete process.env.DAILY_DOMINIO;
   delete process.env.DAILY_WEBHOOK_SEGREDO;
@@ -140,13 +149,40 @@ describe("o nome do visitante", () => {
   });
 });
 
-describe("o aceite do aviso de gravação", () => {
-  it("marcado e numa versão que existe", () => {
+describe("o aceite do aviso da sala", () => {
+  it("marcado e numa versão que existe, também a anterior à vigente", () => {
     expect(aceiteValido(AVISO)).toBe(true);
-    expect(aceiteValido({ aceito: true, versao: "2026-11-14" })).toBe(true);
-    expect(aceiteValido({ aceito: false, versao: VERSAO_VIGENTE_DO_AVISO_DE_GRAVACAO })).toBe(false);
+    expect(aceiteValido({ ...AVISO, aceito: false })).toBe(false);
     expect(aceiteValido({ aceito: true, versao: "1999-01-01" })).toBe(false);
     expect(aceiteValido(null)).toBe(false);
+    avisoDaSala.versoes = ["sala-teste", "sala-teste-2"];
+    expect(aceiteValido(AVISO)).toBe(true);
+  });
+
+  it("o aviso de gravação, que fala com quem grava, não vale como o da sala", () => {
+    for (const versao of VERSOES_DO_AVISO_DE_GRAVACAO) expect(aceiteValido({ aceito: true, versao })).toBe(false);
+  });
+});
+
+describe("sem o texto aprovado do aviso, a entrada fica fechada no servidor", () => {
+  beforeEach(() => { avisoDaSala.versoes = []; ligarSala(); });
+
+  it("a lista real está vazia: só muda com o texto da Cris (troque este teste junto com ele)", async () => {
+    const real = await vi.importActual<typeof import("@shared/aviso-da-sala")>("@shared/aviso-da-sala");
+    expect(real.VERSOES_DO_AVISO_DA_SALA).toEqual([]);
+    expect(real.versaoVigenteDoAvisoDaSala()).toBeNull();
+  });
+
+  it("nenhum aceite vale, o visitante não entra e o link não abre, sem tocar o banco", async () => {
+    expect(aceiteValido(AVISO)).toBe(false);
+    expect(await recusa(entrarComoVisitante(SEGREDO_VALIDO, "Ana", AVISO, "rede-fechada")))
+      .toMatchObject({ code: "PRECONDITION_FAILED", message: RECUSAS_DA_SALA.entradaFechada });
+    expect(await verLinkDeVisitante(SEGREDO_VALIDO, "rede-fechada")).toEqual({ valido: false });
+  });
+
+  it("a dona não cria o link de visitante", async () => {
+    expect(await recusa(novoLinkDeVisitante({ id: 7, openId: "dona-fechada" }, REUNIAO, PROVA)))
+      .toMatchObject({ code: "PRECONDITION_FAILED", message: RECUSAS_DA_SALA.entradaFechada });
   });
 });
 
@@ -160,6 +196,8 @@ describe("sem DAILY_API_KEY e DAILY_DOMINIO, a função some", () => {
       entrarNaSala({ id: 7, openId: "dona" }, REUNIAO, AVISO),
       verLinkDeVisitante(SEGREDO_VALIDO, "rede-1"),
       entrarComoVisitante(SEGREDO_VALIDO, "Ana", AVISO, "rede-1"),
+      novoLinkDeVisitante({ id: 7, openId: "dona" }, REUNIAO, PROVA),
+      tirarDaSala({ id: 7, openId: "dona" }, REUNIAO, REUNIAO, PROVA),
     ]) {
       expect(await recusa(promessa)).toMatchObject({ code: "PRECONDITION_FAILED", message: RECUSAS_DA_SALA.indisponivel });
     }
@@ -177,7 +215,7 @@ describe("as recusas antes do banco, com a sala configurada", () => {
     ligarSala();
     expect(await recusa(entrarComoVisitante("curto", "Ana", AVISO, "rede-2"))).toMatchObject({ code: "NOT_FOUND", message: RECUSAS_DA_SALA.linkInvalido });
     expect(await recusa(entrarComoVisitante(SEGREDO_VALIDO, "ana@exemplo.com", AVISO, "rede-2"))).toMatchObject({ code: "BAD_REQUEST", message: RECUSAS_DA_SALA.nomeInvalido });
-    expect(await recusa(entrarComoVisitante(SEGREDO_VALIDO, "Ana", { aceito: false, versao: "2026-11-24" }, "rede-2")))
+    expect(await recusa(entrarComoVisitante(SEGREDO_VALIDO, "Ana", { ...AVISO, aceito: false }, "rede-2")))
       .toMatchObject({ code: "PRECONDITION_FAILED", message: RECUSAS_DA_SALA.avisoPedido });
     expect(await recusa(entrarComoVisitante(SEGREDO_VALIDO, "Ana", null, "rede-2"))).toMatchObject({ message: RECUSAS_DA_SALA.avisoPedido });
   });
@@ -190,6 +228,14 @@ describe("as recusas antes do banco, com a sala configurada", () => {
     expect(await recusa(entrarComoVisitante("errado", "Ana", AVISO, "rede-teto"))).toMatchObject({ code: "TOO_MANY_REQUESTS", message: RECUSAS_DA_SALA.muitosPedidos });
     // Outra rede não é afetada.
     expect(await recusa(entrarComoVisitante("errado", "Ana", AVISO, "rede-outra"))).toMatchObject({ message: RECUSAS_DA_SALA.linkInvalido });
+  });
+
+  it("tirar alguém tem teto próprio: as remoções no limite não travam o encerrar nem o link", async () => {
+    ligarSala();
+    const conta = { id: 7, openId: "dona-do-teto" };
+    for (let vez = 0; vez < 60; vez += 1) tetosDaSala().remocao.reservar(conta.openId);
+    expect(await recusa(tirarDaSala(conta, REUNIAO, REUNIAO, PROVA))).toMatchObject({ code: "TOO_MANY_REQUESTS", message: RECUSAS_DA_SALA.muitosPedidos });
+    expect(() => tetosDaSala().gestao.conferir(conta.openId)).not.toThrow();
   });
 
   it("com as variáveis e sem banco, o estado lança (banco fora do ar é erro, nunca 'sem sala')", async () => {

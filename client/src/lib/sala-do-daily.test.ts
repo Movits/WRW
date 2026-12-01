@@ -226,10 +226,17 @@ describe("as pessoas", () => {
     expect(outra.somDaTela?.id).toBe("som");
   });
 
-  it("não leva à tela o identificador da presença nem o papel", () => {
-    const [pessoa] = pessoasDaChamada({ a: participante("a", { owner: true }) });
-    expect(JSON.stringify(pessoa)).not.toContain("presenca-a");
-    expect(pessoa).not.toHaveProperty("owner");
+  it("não leva o papel à tela de ninguém, nem o identificador da presença à de quem não é a dona", () => {
+    const daParticipante = pessoasDaChamada({ local: participante("eu", { local: true }), a: participante("a", { owner: true }) });
+    expect(JSON.stringify(daParticipante)).not.toContain("presenca-");
+    for (const pessoa of daParticipante) expect(pessoa).not.toHaveProperty("owner");
+  });
+
+  it("a dona recebe o identificador só das outras pessoas, para tirar a certa mesmo com nomes iguais", () => {
+    const daDona = pessoasDaChamada({
+      local: participante("eu", { local: true, owner: true }), a: participante("a", { user_name: "Ana" }), b: participante("b", { user_name: "Ana" }),
+    });
+    expect(daDona.map(({ nome, presenca }) => [nome, presenca])).toEqual([["Pessoa eu", null], ["Ana", "presenca-a"], ["Ana", "presenca-b"]]);
   });
 });
 
@@ -314,7 +321,7 @@ describe("o fim", () => {
     ultima().emitir("participant-joined");
     ultima().emitir("error", { error: { type: "ejected", msg: "Meeting has ended" } });
     ultima().emitir("left-meeting");
-    expect(ouvintes.aoTerminar.mock.calls).toEqual([["encerrada"]]);
+    expect(ouvintes.aoTerminar.mock.calls).toEqual([["fora"]]);
     await vi.waitFor(() => expect(ultima().destruida).toBe(true));
     expect(chamada.estado().pessoas).toHaveLength(1);
     const chamadas = ouvintes.aoMudar.mock.calls.length;
@@ -337,7 +344,9 @@ describe("o fim", () => {
   });
 
   it("cada erro do Daily tem o seu fim, e o desconhecido vira o erro geral", () => {
-    expect(fimPeloErro("ejected")).toBe("encerrada");
+    // Tirada pela dona: a frase não afirma que a sala inteira fechou.
+    expect(fimPeloErro("ejected")).toBe("fora");
+    expect(fimPeloErro("exp-room")).toBe("encerrada");
     expect(fimPeloErro("no-room")).toBe("encerrada");
     expect(fimPeloErro("exp-token")).toBe("erro");
     expect(fimPeloErro("nbf-room")).toBe("erro");

@@ -4708,6 +4708,56 @@
       "texto": "A recording or an upload is in progress in this tab. The room opens by itself when it finishes. If you open it now, anything not yet uploaded may be lost.",
       "abrirAgora": "Open the room now"
     },
+    "aviso": {
+      "titulo": "Room notice",
+      "aceito": "I have read and accept this notice",
+      "continuar": "Continue"
+    },
+    "reuniao": {
+      "descricao": "Open a room to talk by video with up to {{pessoas}} people. It closes after {{horas}} hours.",
+      "abrir": "Open room",
+      "abrindo": "Opening the room…",
+      "aberta": "This meeting's video room is open."
+    },
+    "link": {
+      "titulo": "Guest link",
+      "ajuda": "Anyone with the link can join without an account, using only a name, and sees nothing else from the meeting.",
+      "criar": "Create link",
+      "trocar": "Replace the link",
+      "desligar": "Turn off the link",
+      "copiar": "Copy the link",
+      "copiado": "Link copied.",
+      "soAgora": "Copy it now: for security, this link won't be shown again.",
+      "ligado": "The guest link is on. To see a link, replace it: the current one will stop working."
+    },
+    "gestao": {
+      "abrirPainel": "Manage the room",
+      "fecharPainel": "Close",
+      "pessoas": "Who has been given access",
+      "ninguem": "No one besides you for now.",
+      "visitante": "Guest",
+      "participante": "Participant",
+      "naSala": "in the room",
+      "saiu": "left",
+      "foraDaSala": "no access",
+      "recebeuAcesso": "was given access",
+      "tirar": "Remove",
+      "tirarNome": "Remove {{nome}} from the room",
+      "confirmarTirar": "Remove {{nome}} from this room? If this person is a guest, the guest link is also turned off so they can't use it to come back.",
+      "tirou": "{{nome}} no longer has access to the room.",
+      "tirouELinkDesligado": "{{nome}} no longer has access to the room, and the guest link was turned off. If anyone else is going to join, create a new link.",
+      "encerrar": "Close the room",
+      "confirmarEncerrar": "Close the room for everyone? Anyone in it will be disconnected, and the guest link will stop working.",
+      "encerrada": "Room closed.",
+      "cancelar": "Cancel"
+    },
+    "visitante": {
+      "convite": "{{nome}} invited you to a video conversation.",
+      "conviteSemNome": "You have been invited to a video conversation.",
+      "nome": "Your name",
+      "ajudaDoNome": "Other people in the room can see this name. Don't enter an email address or phone number.",
+      "mudarNome": "Change name"
+    },
     "antessala": {
       "titulo": "Before you join",
       "ajuda": "Test your camera and microphone. No one can see or hear you until you join.",
@@ -4765,7 +4815,8 @@
       "telaFalhou": "Your screen couldn't be shared. Check in your computer's settings that the browser is allowed to record the screen.",
       "aparelhoFalhou": "The camera or the microphone didn't open. Check the browser permission and whether another program is using the device.",
       "conexaoPerdida": "The connection to the room failed. Check your internet connection and try again.",
-      "chamadaFalhou": "The video call failed. Try joining again."
+      "chamadaFalhou": "The video call failed. Try joining again.",
+      "fora": "You are no longer in the room. It was closed, or the person who opened it removed you."
     },
     "erros": {
       "indisponivel": "The video room isn't available yet.",
@@ -4775,11 +4826,14 @@
       "salaEncerrada": "This room has been closed.",
       "salaCheia": "The room is full. Try again when someone leaves.",
       "orcamentoEsgotado": "Video rooms have reached this month's limit. New rooms can be opened next month.",
-      "avisoPedido": "To join the room, accept the recording notice.",
+      "avisoPedido": "To join the room, accept the room notice.",
       "linkInvalido": "This link is no longer valid. Ask the person who invited you for a new one.",
       "nomeInvalido": "Enter only your name, without an email address or phone number.",
       "muitosPedidos": "Too many attempts in a short time. Wait a few minutes and try again.",
-      "fornecedorFalhou": "The video service didn't respond. Try again in a moment."
+      "fornecedorFalhou": "The video service didn't respond. Try again in a moment.",
+      "entradaFechada": "For now, only the person who opened the room can join.",
+      "tiradaDaSala": "The person who opened this room removed your access to it.",
+      "pessoaNaoEncontrada": "We couldn't find that person in this room."
     }
   },
   "pushNoCelular": {

@@ -49,6 +49,7 @@ const EquipeDaPasta = lazy(() => import("./pages/EquipeDaPasta"));
 const ConviteDaEquipe = lazy(() => import("./pages/ConviteDaEquipe"));
 const ReuniaoDaEquipe = lazy(() => import("./pages/ReuniaoDaEquipe"));
 const SalaDeVideo = lazy(() => import("./pages/SalaDeVideo"));
+const VisitanteDaSala = lazy(() => import("./pages/VisitanteDaSala"));
 
 // O cabeçalho da área logada entra pelo mesmo caminho das páginas (lazy) para
 // não engordar o pacote da landing, que não o usa. `lazy` só aceita export
@@ -141,6 +142,12 @@ function Router() {
         {/* O link aberto de uma reunião (12/11/2026): público, sem conta. O
             caminho é ROTA_DA_REUNIAO_ABERTA, de shared/rotas.ts. */}
         <Route path="/r/:token" component={ReuniaoAberta} />
+
+        {/* O visitante sem conta na sala de vídeo (V3): público. O segredo do
+            link vem depois do #, nunca no caminho, e a página tem os mesmos
+            cabeçalhos de /sala/:id. O caminho é ROTA_DO_VISITANTE_DA_SALA, de
+            shared/rotas.ts. */}
+        <Route path="/visitante-da-sala" component={VisitanteDaSala} />
 
         {/* O convite de uma entidade ao app (a base das associações, N1): público, sem conta.
             O caminho é ROTA_DO_CONVITE_DA_ENTIDADE, de shared/entidades.ts; /convite/:token é
