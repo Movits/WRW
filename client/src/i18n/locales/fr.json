@@ -4693,6 +4693,95 @@
     "errDueInvalid": "L'échéance n'est pas une date valide.",
     "errAgendaNotFound": "Cette réunion prévue n'existe plus. Actualisez la page."
   },
+  "salaDeVideo": {
+    "titulo": "Salle vidéo",
+    "fechaAs": "La salle reste ouverte jusqu'à {{hora}}.",
+    "fechaLogo": "Bientôt la fin : la salle ferme à {{hora}}.",
+    "carregando": "Chargement de la salle…",
+    "naoAberta": "La salle vidéo de cette réunion n'est pas ouverte.",
+    "conferirDeNovo": "Vérifier à nouveau",
+    "voltarParaAReuniao": "Retour à la réunion",
+    "semSuporte": "Ce navigateur ne permet pas les appels vidéo. Ouvrez la salle dans une version à jour de Chrome, Edge, Firefox ou Safari.",
+    "voceSaiu": "Vous avez quitté la salle.",
+    "entrarDeNovo": "Entrer à nouveau",
+    "espera": {
+      "texto": "Un enregistrement ou un envoi est en cours dans cet onglet. La salle s'ouvrira toute seule à la fin. Si vous l'ouvrez maintenant, ce qui n'a pas encore été envoyé peut être perdu.",
+      "abrirAgora": "Ouvrir la salle maintenant"
+    },
+    "antessala": {
+      "titulo": "Avant d'entrer",
+      "ajuda": "Testez la caméra et le microphone. Personne ne vous voit ni ne vous entend avant que vous entriez.",
+      "previa": "Aperçu de votre caméra",
+      "abrindoCamera": "Ouverture de la caméra…",
+      "cameraDesligada": "Caméra désactivée",
+      "entrando": "Entrée dans la salle…",
+      "camera": "Caméra",
+      "microfone": "Microphone",
+      "cameraNumero": "Caméra {{n}}",
+      "microfoneNumero": "Microphone {{n}}",
+      "escolher": "Choisissez un appareil",
+      "semLista": "Aucun appareil à choisir",
+      "testeDoMicrofone": "Dites quelque chose : la barre bouge quand le microphone capte votre voix.",
+      "entrar": "Entrer dans la salle",
+      "cancelar": "Annuler"
+    },
+    "aparelhos": {
+      "cameraBloqueada": "La caméra est bloquée. Autorisez la caméra pour ce site dans les paramètres du navigateur et réessayez.",
+      "cameraAusente": "Aucune caméra détectée. Vous pouvez quand même entrer, sans vidéo.",
+      "cameraEmUso": "La caméra ne s'est pas ouverte. Un autre programme l'utilise peut-être : fermez ce programme et réessayez.",
+      "cameraErro": "Impossible d'ouvrir la caméra. Vous pouvez quand même entrer, sans vidéo.",
+      "cameraDeNovo": "Réessayer la caméra",
+      "microfoneBloqueado": "Le microphone est bloqué. Autorisez le microphone pour ce site dans les paramètres du navigateur et réessayez.",
+      "microfoneAusente": "Aucun microphone détecté. Vous pouvez entrer pour voir et écouter, sans parler.",
+      "microfoneEmUso": "Le microphone ne s'est pas ouvert. Un autre programme l'utilise peut-être : fermez ce programme et réessayez.",
+      "microfoneErro": "Impossible d'ouvrir le microphone. Vous pouvez entrer pour voir et écouter, sans parler.",
+      "microfoneDeNovo": "Réessayer le microphone"
+    },
+    "controles": {
+      "grupo": "Commandes de l'appel",
+      "ligarMicrofone": "Activer le microphone",
+      "desligarMicrofone": "Désactiver le microphone",
+      "ligarCamera": "Activer la caméra",
+      "desligarCamera": "Désactiver la caméra",
+      "compartilharTela": "Partager l'écran",
+      "pararDeCompartilhar": "Arrêter le partage",
+      "sair": "Quitter la salle",
+      "ativarSom": "Activer le son",
+      "fecharAviso": "Fermer l'avis"
+    },
+    "pessoas": {
+      "lista": "Personnes dans la salle",
+      "voce": "Vous",
+      "voceComNome": "{{nome}} (vous)",
+      "semNome": "Participant",
+      "microfoneDesligado": "microphone désactivé",
+      "telaDe": "Écran de {{nome}}",
+      "suaTela": "Vous partagez votre écran avec la salle.",
+      "somenteVoce": "Pour l'instant, il n'y a que vous dans la salle."
+    },
+    "estados": {
+      "reconectando": "Connexion perdue. Reconnexion…",
+      "somBloqueado": "Le navigateur a bloqué le son de la salle.",
+      "telaFalhou": "Impossible de partager l'écran. Vérifiez, dans les réglages de l'ordinateur, que le navigateur peut enregistrer l'écran.",
+      "aparelhoFalhou": "La caméra ou le microphone ne s'est pas ouvert. Vérifiez l'autorisation du navigateur et si un autre programme utilise l'appareil.",
+      "conexaoPerdida": "La connexion à la salle a échoué. Vérifiez votre connexion internet et réessayez.",
+      "chamadaFalhou": "L'appel vidéo a échoué. Essayez d'entrer à nouveau."
+    },
+    "erros": {
+      "indisponivel": "La salle vidéo n'est pas encore disponible.",
+      "soPrataOuAcima": "Seuls les comptes de niveau Argent ou supérieur peuvent ouvrir des salles vidéo.",
+      "reuniaoNaoEncontrada": "Réunion introuvable.",
+      "salaNaoEncontrada": "Salle introuvable.",
+      "salaEncerrada": "Cette salle a été fermée.",
+      "salaCheia": "La salle est complète. Réessayez quand quelqu'un sera sorti.",
+      "orcamentoEsgotado": "Les salles vidéo ont atteint la limite de ce mois-ci. De nouvelles salles pourront être ouvertes le mois prochain.",
+      "avisoPedido": "Pour entrer dans la salle, acceptez l'avis d'enregistrement.",
+      "linkInvalido": "Ce lien n'est plus valable. Demandez-en un nouveau à la personne qui vous l'a envoyé.",
+      "nomeInvalido": "Écrivez seulement votre nom, sans e-mail ni téléphone.",
+      "muitosPedidos": "Trop de tentatives en peu de temps. Patientez quelques minutes et réessayez.",
+      "fornecedorFalhou": "Le service vidéo n'a pas répondu. Réessayez dans un instant."
+    }
+  },
   "pushNoCelular": {
     "reuniaoPronta": "Votre réunion est prête",
     "reuniaoProntaSemResumo": "Votre réunion est prête, sans le résumé",

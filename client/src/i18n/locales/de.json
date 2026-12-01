@@ -4693,6 +4693,95 @@
     "errDueInvalid": "Die Frist ist kein gültiges Datum.",
     "errAgendaNotFound": "Diese geplante Besprechung gibt es nicht mehr. Lade die Seite neu."
   },
+  "salaDeVideo": {
+    "titulo": "Videoraum",
+    "fechaAs": "Der Raum ist bis {{hora}} Uhr geöffnet.",
+    "fechaLogo": "Nicht mehr lange: Der Raum ist nur noch bis {{hora}} Uhr geöffnet.",
+    "carregando": "Raum wird geladen…",
+    "naoAberta": "Der Videoraum dieses Meetings ist nicht geöffnet.",
+    "conferirDeNovo": "Erneut prüfen",
+    "voltarParaAReuniao": "Zurück zum Meeting",
+    "semSuporte": "Dieser Browser unterstützt keine Videoanrufe. Öffnen Sie den Raum in einer aktuellen Version von Chrome, Edge, Firefox oder Safari.",
+    "voceSaiu": "Sie haben den Raum verlassen.",
+    "entrarDeNovo": "Erneut beitreten",
+    "espera": {
+      "texto": "In diesem Tab läuft gerade eine Aufnahme oder ein Upload. Danach öffnet sich der Raum von selbst. Wenn Sie ihn jetzt öffnen, kann verloren gehen, was noch nicht hochgeladen ist.",
+      "abrirAgora": "Raum jetzt öffnen"
+    },
+    "antessala": {
+      "titulo": "Bevor Sie beitreten",
+      "ajuda": "Testen Sie Kamera und Mikrofon. Niemand sieht oder hört Sie, bevor Sie beitreten.",
+      "previa": "Vorschau Ihrer Kamera",
+      "abrindoCamera": "Kamera wird geöffnet…",
+      "cameraDesligada": "Kamera ist aus",
+      "entrando": "Sie treten dem Raum bei…",
+      "camera": "Kamera",
+      "microfone": "Mikrofon",
+      "cameraNumero": "Kamera {{n}}",
+      "microfoneNumero": "Mikrofon {{n}}",
+      "escolher": "Gerät auswählen",
+      "semLista": "Keine Geräte zur Auswahl",
+      "testeDoMicrofone": "Sagen Sie etwas: Der Balken bewegt sich, wenn das Mikrofon Ihre Stimme erfasst.",
+      "entrar": "Dem Raum beitreten",
+      "cancelar": "Abbrechen"
+    },
+    "aparelhos": {
+      "cameraBloqueada": "Die Kamera ist blockiert. Erlauben Sie die Kamera für diese Website in den Browser-Einstellungen und versuchen Sie es erneut.",
+      "cameraAusente": "Es wurde keine Kamera gefunden. Sie können trotzdem beitreten, ohne Video.",
+      "cameraEmUso": "Die Kamera ließ sich nicht öffnen. Vielleicht wird sie von einem anderen Programm verwendet: Schließen Sie dieses Programm und versuchen Sie es erneut.",
+      "cameraErro": "Die Kamera konnte nicht geöffnet werden. Sie können trotzdem beitreten, ohne Video.",
+      "cameraDeNovo": "Kamera erneut versuchen",
+      "microfoneBloqueado": "Das Mikrofon ist blockiert. Erlauben Sie das Mikrofon für diese Website in den Browser-Einstellungen und versuchen Sie es erneut.",
+      "microfoneAusente": "Es wurde kein Mikrofon gefunden. Sie können beitreten, um zuzusehen und zuzuhören, aber nicht sprechen.",
+      "microfoneEmUso": "Das Mikrofon ließ sich nicht öffnen. Vielleicht wird es von einem anderen Programm verwendet: Schließen Sie dieses Programm und versuchen Sie es erneut.",
+      "microfoneErro": "Das Mikrofon konnte nicht geöffnet werden. Sie können beitreten, um zuzusehen und zuzuhören, aber nicht sprechen.",
+      "microfoneDeNovo": "Mikrofon erneut versuchen"
+    },
+    "controles": {
+      "grupo": "Steuerung des Anrufs",
+      "ligarMicrofone": "Mikrofon einschalten",
+      "desligarMicrofone": "Mikrofon ausschalten",
+      "ligarCamera": "Kamera einschalten",
+      "desligarCamera": "Kamera ausschalten",
+      "compartilharTela": "Bildschirm teilen",
+      "pararDeCompartilhar": "Teilen beenden",
+      "sair": "Raum verlassen",
+      "ativarSom": "Ton einschalten",
+      "fecharAviso": "Hinweis schließen"
+    },
+    "pessoas": {
+      "lista": "Personen im Raum",
+      "voce": "Sie",
+      "voceComNome": "{{nome}} (Sie)",
+      "semNome": "Teilnehmer",
+      "microfoneDesligado": "Mikrofon ist aus",
+      "telaDe": "Bildschirm von {{nome}}",
+      "suaTela": "Sie teilen Ihren Bildschirm mit dem Raum.",
+      "somenteVoce": "Im Moment sind nur Sie im Raum."
+    },
+    "estados": {
+      "reconectando": "Die Verbindung ist abgebrochen. Sie wird wiederhergestellt…",
+      "somBloqueado": "Der Browser hat den Ton des Raums blockiert.",
+      "telaFalhou": "Der Bildschirm konnte nicht geteilt werden. Prüfen Sie in den Einstellungen des Computers, ob der Browser den Bildschirm aufzeichnen darf.",
+      "aparelhoFalhou": "Die Kamera oder das Mikrofon ließ sich nicht öffnen. Prüfen Sie die Browser-Berechtigung und ob ein anderes Programm das Gerät verwendet.",
+      "conexaoPerdida": "Die Verbindung zum Raum ist fehlgeschlagen. Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
+      "chamadaFalhou": "Der Videoanruf ist fehlgeschlagen. Versuchen Sie, erneut beizutreten."
+    },
+    "erros": {
+      "indisponivel": "Der Videoraum ist noch nicht verfügbar.",
+      "soPrataOuAcima": "Nur Konten ab der Stufe Silber können Videoräume öffnen.",
+      "reuniaoNaoEncontrada": "Meeting nicht gefunden.",
+      "salaNaoEncontrada": "Raum nicht gefunden.",
+      "salaEncerrada": "Dieser Raum wurde geschlossen.",
+      "salaCheia": "Der Raum ist voll. Versuchen Sie es erneut, wenn jemand den Raum verlässt.",
+      "orcamentoEsgotado": "Die Videoräume haben das Limit für diesen Monat erreicht. Im nächsten Monat können wieder neue Räume geöffnet werden.",
+      "avisoPedido": "Um dem Raum beizutreten, akzeptieren Sie den Aufnahmehinweis.",
+      "linkInvalido": "Dieser Link gilt nicht mehr. Bitten Sie die Person, die Sie eingeladen hat, um einen neuen.",
+      "nomeInvalido": "Geben Sie nur Ihren Namen ein, ohne E-Mail-Adresse oder Telefonnummer.",
+      "muitosPedidos": "Zu viele Versuche in kurzer Zeit. Warten Sie einige Minuten und versuchen Sie es erneut.",
+      "fornecedorFalhou": "Der Videodienst hat nicht geantwortet. Versuchen Sie es gleich noch einmal."
+    }
+  },
   "pushNoCelular": {
     "reuniaoPronta": "Ihr Meeting ist fertig",
     "reuniaoProntaSemResumo": "Ihr Meeting ist fertig, ohne Zusammenfassung",

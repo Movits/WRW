@@ -4693,6 +4693,95 @@
     "errDueInvalid": "El plazo no es una fecha válida.",
     "errAgendaNotFound": "Esta reunión programada ya no existe. Actualiza la página."
   },
+  "salaDeVideo": {
+    "titulo": "Sala de video",
+    "fechaAs": "Hora de cierre de la sala: {{hora}}.",
+    "fechaLogo": "Falta poco. Hora de cierre de la sala: {{hora}}.",
+    "carregando": "Cargando la sala…",
+    "naoAberta": "La sala de video de esta reunión no está abierta.",
+    "conferirDeNovo": "Comprobar de nuevo",
+    "voltarParaAReuniao": "Volver a la reunión",
+    "semSuporte": "Este navegador no permite hacer videollamadas. Abre la sala en una versión actualizada de Chrome, Edge, Firefox o Safari.",
+    "voceSaiu": "Saliste de la sala.",
+    "entrarDeNovo": "Entrar de nuevo",
+    "espera": {
+      "texto": "Hay una grabación o un envío en curso en esta pestaña. Cuando termine, la sala se abre sola. Si la abres ahora, lo que aún no se haya enviado puede perderse.",
+      "abrirAgora": "Abrir la sala ahora"
+    },
+    "antessala": {
+      "titulo": "Antes de entrar",
+      "ajuda": "Prueba la cámara y el micrófono. Nadie te ve ni te oye hasta que entres.",
+      "previa": "Vista previa de tu cámara",
+      "abrindoCamera": "Abriendo la cámara…",
+      "cameraDesligada": "Cámara apagada",
+      "entrando": "Entrando en la sala…",
+      "camera": "Cámara",
+      "microfone": "Micrófono",
+      "cameraNumero": "Cámara {{n}}",
+      "microfoneNumero": "Micrófono {{n}}",
+      "escolher": "Elige un dispositivo",
+      "semLista": "No hay dispositivos para elegir",
+      "testeDoMicrofone": "Di algo: la barra se mueve cuando el micrófono capta tu voz.",
+      "entrar": "Entrar en la sala",
+      "cancelar": "Cancelar"
+    },
+    "aparelhos": {
+      "cameraBloqueada": "La cámara está bloqueada. Permite la cámara para este sitio en la configuración del navegador e inténtalo de nuevo.",
+      "cameraAusente": "No se encontró ninguna cámara. Puedes entrar de todos modos, sin video.",
+      "cameraEmUso": "La cámara no se abrió. Puede que otro programa la esté usando: cierra ese programa e inténtalo de nuevo.",
+      "cameraErro": "No se pudo abrir la cámara. Puedes entrar de todos modos, sin video.",
+      "cameraDeNovo": "Probar la cámara de nuevo",
+      "microfoneBloqueado": "El micrófono está bloqueado. Permite el micrófono para este sitio en la configuración del navegador e inténtalo de nuevo.",
+      "microfoneAusente": "No se encontró ningún micrófono. Puedes entrar para ver y escuchar, sin hablar.",
+      "microfoneEmUso": "El micrófono no se abrió. Puede que otro programa lo esté usando: cierra ese programa e inténtalo de nuevo.",
+      "microfoneErro": "No se pudo abrir el micrófono. Puedes entrar para ver y escuchar, sin hablar.",
+      "microfoneDeNovo": "Probar el micrófono de nuevo"
+    },
+    "controles": {
+      "grupo": "Controles de la llamada",
+      "ligarMicrofone": "Encender el micrófono",
+      "desligarMicrofone": "Apagar el micrófono",
+      "ligarCamera": "Encender la cámara",
+      "desligarCamera": "Apagar la cámara",
+      "compartilharTela": "Compartir la pantalla",
+      "pararDeCompartilhar": "Dejar de compartir",
+      "sair": "Salir de la sala",
+      "ativarSom": "Activar el sonido",
+      "fecharAviso": "Cerrar el aviso"
+    },
+    "pessoas": {
+      "lista": "Personas en la sala",
+      "voce": "Tú",
+      "voceComNome": "{{nome}} (tú)",
+      "semNome": "Participante",
+      "microfoneDesligado": "micrófono apagado",
+      "telaDe": "Pantalla de {{nome}}",
+      "suaTela": "Estás compartiendo tu pantalla con la sala.",
+      "somenteVoce": "Por ahora, solo tú estás en la sala."
+    },
+    "estados": {
+      "reconectando": "Se perdió la conexión. Reconectando…",
+      "somBloqueado": "El navegador bloqueó el sonido de la sala.",
+      "telaFalhou": "No se pudo compartir la pantalla. Comprueba, en la configuración del equipo, si el navegador puede grabar la pantalla.",
+      "aparelhoFalhou": "La cámara o el micrófono no se abrió. Comprueba el permiso del navegador y si otro programa está usando el dispositivo.",
+      "conexaoPerdida": "Falló la conexión con la sala. Comprueba tu conexión a internet e inténtalo de nuevo.",
+      "chamadaFalhou": "La videollamada falló. Intenta entrar de nuevo."
+    },
+    "erros": {
+      "indisponivel": "La sala de video todavía no está disponible.",
+      "soPrataOuAcima": "Solo las cuentas Plata o superiores pueden abrir salas de video.",
+      "reuniaoNaoEncontrada": "Reunión no encontrada.",
+      "salaNaoEncontrada": "Sala no encontrada.",
+      "salaEncerrada": "Esta sala se cerró.",
+      "salaCheia": "La sala está llena. Inténtalo de nuevo cuando alguien salga.",
+      "orcamentoEsgotado": "Las salas de video llegaron al límite de este mes. El mes que viene se podrán abrir salas nuevas.",
+      "avisoPedido": "Para entrar en la sala, acepta el aviso de grabación.",
+      "linkInvalido": "Este enlace ya no es válido. Pide uno nuevo a quien te invitó.",
+      "nomeInvalido": "Escribe solo tu nombre, sin correo electrónico ni teléfono.",
+      "muitosPedidos": "Hubo demasiados intentos en poco tiempo. Espera unos minutos e inténtalo de nuevo.",
+      "fornecedorFalhou": "El servicio de video no respondió. Inténtalo de nuevo en unos instantes."
+    }
+  },
   "pushNoCelular": {
     "reuniaoPronta": "Tu reunión está lista",
     "reuniaoProntaSemResumo": "Tu reunión está lista, sin el resumen",

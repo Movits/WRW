@@ -922,6 +922,22 @@ gravado não se renomeia" no CLAUDE.md da raiz).
   `0034_indice-de-cruzamento`, `client/src/components/ConexoesRegistradas.tsx`
   (`PaginasDasConexoes`).
 
+## 26/11/2026 — a sala de vídeo compartilha a tela, no lugar de gravar a aba
+
+- **Quem:** o Roberto, registrado no cartão da sala de vídeo em 26/11 (lido em 29/11). Em
+  28/11, no grupo, ele citou "a sala de vídeo com compartilhamento de tela" entre o que
+  falta no código.
+- **O quê:** a sala compartilha a tela "como no Meet": quem está na reunião mostra a tela
+  do computador, uma janela ou uma aba do navegador, e os outros veem. Toda reunião online
+  acontece dentro do app, e nenhuma chamada de fora (Meet, Zoom) é gravada. Isso substitui
+  a gravação da aba (H14/X1), adiada desde 22/11.
+- **Antes:** a V1 criava a sala e a ficha com o compartilhamento desligado, à espera da
+  decisão.
+- **Onde:** na V2, junto com a tela da sala (`server/daily.ts`,
+  `client/src/lib/sala-do-daily.ts` e `client/src/components/sala/`). Só no computador; no
+  celular dá para ver. O Daily não cobra a tela à parte: ela conta como vídeo, o preço que o
+  teto do mês já usa (`sala-de-video.md`).
+
 ## 26/11/2026 — o áudio e os arquivos das reuniões ficam até a dona excluir
 
 - **Quem:** Roberto, 26/11, seguindo a Política de Privacidade revisada pela Cris (as
