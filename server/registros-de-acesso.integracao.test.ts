@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { auditLogs, registrosDeAcessoGuardados, sessions, users } from "../drizzle/schema";
 import { exigirDb } from "./db";
 import { excluirConta } from "./exclusao-de-conta";
-import { apagarRegistrosDeAcessoVencidos, PRAZO_DOS_REGISTROS_DE_ACESSO_MS } from "./registros-de-acesso";
+import { apagarRegistrosDeAcessoVencidos, guardarRegistrosDeAcesso, PRAZO_DOS_REGISTROS_DE_ACESSO_MS } from "./registros-de-acesso";
 import { decryptData } from "./security";
 
 /**
@@ -77,6 +77,23 @@ describe.skipIf(!temBanco)("registros de acesso guardados por 6 meses (integraç
 
     expect(await db.select().from(sessions).where(eq(sessions.userId, contaId))).toEqual([]);
     expect(await db.select().from(users).where(eq(users.id, contaId))).toEqual([]);
+  });
+
+  it("a cópia refeita (exclusão que caiu no meio) não duplica o que já foi guardado", async () => {
+    const db = await exigirDb();
+    const agora = Date.now();
+    // Os originais já saíram na primeira exclusão; um acesso que não tinha sido guardado ainda existe.
+    await db.insert(auditLogs).values({
+      userId: contaId, action: "LOGIN", resource: "auth", status: "success", ipAddress: "203.0.113.10", createdAt: new Date(agora - 3 * DIA),
+    });
+    expect(await guardarRegistrosDeAcesso(db, { id: contaId, email }, agora)).toBe(1);
+    // De novo, sem nada novo: nada entra.
+    expect(await guardarRegistrosDeAcesso(db, { id: contaId, email }, agora)).toBe(0);
+    await db.delete(auditLogs).where(eq(auditLogs.userId, contaId));
+    const guardados = await db.select().from(registrosDeAcessoGuardados).where(eq(registrosDeAcessoGuardados.contaId, contaId));
+    expect(guardados.map(g => g.ipAddress).sort()).toEqual(["203.0.113.10", "203.0.113.7", "203.0.113.7"]);
+    // Fica como o primeiro teste deixou, para a varredura abaixo.
+    await db.delete(registrosDeAcessoGuardados).where(and(eq(registrosDeAcessoGuardados.contaId, contaId), eq(registrosDeAcessoGuardados.ipAddress, "203.0.113.10")));
   });
 
   it("a varredura apaga só o que passou dos 6 meses", async () => {

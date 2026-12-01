@@ -79,10 +79,29 @@ export async function guardarRegistrosDeAcesso(
       apagarEm: ocorridoEm + PRAZO_DOS_REGISTROS_DE_ACESSO_MS,
     });
   }
-  for (let i = 0; i < linhas.length; i += LINHAS_POR_INSERT) {
-    await db.insert(registrosDeAcessoGuardados).values(linhas.slice(i, i + LINHAS_POR_INSERT));
+  // A exclusão não é uma transação só: se ela cair depois desta cópia e for
+  // refeita, a cópia roda de novo. As linhas já guardadas ficam (os originais
+  // podem já ter saído) e só entram as que faltam.
+  const jaGuardadas = await db.select({
+    origem: registrosDeAcessoGuardados.origem,
+    acao: registrosDeAcessoGuardados.acao,
+    ipAddress: registrosDeAcessoGuardados.ipAddress,
+    ocorridoEm: registrosDeAcessoGuardados.ocorridoEm,
+  }).from(registrosDeAcessoGuardados).where(eq(registrosDeAcessoGuardados.contaId, conta.id));
+  const chave = (l: { origem: string; acao: string | null; ipAddress: string | null; ocorridoEm: number }) =>
+    `${l.origem}|${l.acao ?? ""}|${l.ipAddress ?? ""}|${l.ocorridoEm}`;
+  const vistas = new Set(jaGuardadas.map(chave));
+  const novas = linhas.filter(l => {
+    const k = chave({ origem: l.origem, acao: l.acao ?? null, ipAddress: l.ipAddress ?? null, ocorridoEm: l.ocorridoEm });
+    if (vistas.has(k)) return false;
+    vistas.add(k);
+    return true;
+  });
+
+  for (let i = 0; i < novas.length; i += LINHAS_POR_INSERT) {
+    await db.insert(registrosDeAcessoGuardados).values(novas.slice(i, i + LINHAS_POR_INSERT));
   }
-  return linhas.length;
+  return novas.length;
 }
 
 /** Apaga as linhas guardadas cujo prazo de 6 meses venceu. Devolve quantas saíram. */
