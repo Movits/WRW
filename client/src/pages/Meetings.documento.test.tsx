@@ -56,6 +56,7 @@ const duble = vi.hoisted(() => {
   };
 });
 
+vi.mock("@/components/sala/SalaNaReuniao", () => ({ SalaNaReuniao: ({ meetingId }: { meetingId: string }) => <div data-testid="sala-na-reuniao" data-reuniao={meetingId}/> }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/hooks/useGravacaoEmPartes", () => ({
   PARTE_SEGUNDOS: 600,

@@ -2,7 +2,7 @@ import crypto from "crypto";
 import type { Express, Request } from "express";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { nomesDosFalantes, VERSAO_DA_AUTORIZACAO_COM_NOMES } from "@shared/const";
-import { ROTA_DA_REUNIAO_ABERTA, ROTA_DA_REUNIAO_COMPARTILHADA, ROTA_DAS_EQUIPES, ROTA_DO_CONVITE, ROTA_DO_CONVITE_DA_EQUIPE } from "@shared/rotas";
+import { ROTA_DA_REUNIAO_ABERTA, ROTA_DA_REUNIAO_COMPARTILHADA, ROTA_DAS_EQUIPES, ROTA_DO_CONVITE, ROTA_DO_CONVITE_DA_EQUIPE, ROTA_DO_VISITANTE_DA_SALA } from "@shared/rotas";
 import { ehReuniaoDeDocumento } from "@shared/documento-da-reuniao";
 import { MENSAGEM_SENHA_DO_LINK_PEDIDA } from "@shared/senha-do-link";
 import { idDoVideoDaReuniao } from "@shared/youtube";
@@ -645,8 +645,10 @@ export function registrarRotasDoLinkAberto(
 ) {
   // O convite (R1b) e a reunião compartilhada com a participante ganham a
   // mesma marca: o endereço do convite leva o token, e nenhum buscador o guarda.
-  // O convite da equipe e as páginas da equipe (R2) também.
-  for (const rota of [ROTA_DA_REUNIAO_ABERTA, ROTA_DO_CONVITE, ROTA_DA_REUNIAO_COMPARTILHADA, ROTA_DO_CONVITE_DA_EQUIPE, ROTA_DAS_EQUIPES]) {
+  // O convite da equipe e as páginas da equipe (R2) também, e a do visitante da sala (V3).
+  for (const rota of [
+    ROTA_DA_REUNIAO_ABERTA, ROTA_DO_CONVITE, ROTA_DA_REUNIAO_COMPARTILHADA, ROTA_DO_CONVITE_DA_EQUIPE, ROTA_DAS_EQUIPES, ROTA_DO_VISITANTE_DA_SALA,
+  ]) {
     app.use(rota, (_req, res, next) => {
       res.set("X-Robots-Tag", "noindex, nofollow");
       next();

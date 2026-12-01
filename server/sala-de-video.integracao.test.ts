@@ -9,16 +9,23 @@ vi.mock("./storage", async original => ({
   ...(await original<typeof import("./storage")>()),
   storageApagarTodasAsVersoes: vi.fn(async () => {}),
 }));
+
+// A lista real está vazia até o texto da Cris chegar. Os testes de quem entra
+// usam uma versão fictícia, e os da entrada fechada a esvaziam.
+const avisoDaSala = vi.hoisted(() => ({ versoes: ["sala-teste"] as string[] }));
+vi.mock("@shared/aviso-da-sala", () => ({
+  get VERSOES_DO_AVISO_DA_SALA() { return avisoDaSala.versoes; },
+  versaoVigenteDoAvisoDaSala: () => avisoDaSala.versoes[avisoDaSala.versoes.length - 1] ?? null,
+}));
 import { getDb } from "./db";
 import {
   auditLogs, consumoDasSalas, meetingParticipants, meetingRoomPresences, meetingRooms, meetings, platformNotifications, users,
 } from "../drizzle/schema";
 import { MINUTOS_PESSOA_POR_MES, PESSOAS_POR_SALA_MAX, RECUSAS_DA_SALA, SALA_DURA_MS } from "@shared/sala-de-video";
-import { VERSAO_VIGENTE_DO_AVISO_DE_GRAVACAO } from "@shared/aviso-de-gravacao";
 import { FalhaDoDaily, type ClienteDoDaily } from "./daily";
 import {
-  ACAO_AVISO_DO_ORCAMENTO, ACAO_SALA_ABERTA, abrirSala, desligarLinkDeVisitante, encerrarSala, entrarComoVisitante, entrarNaSala, estadoDaSala,
-  hashDoLinkDeVisitante, mesDoOrcamento, minutosPessoaDoMes, novoLinkDeVisitante, receberAvisoDaSala, usarClienteDaSalaNosTestes, verLinkDeVisitante,
+  ACAO_AVISO_DO_ORCAMENTO, ACAO_PESSOA_TIRADA, ACAO_SALA_ABERTA, abrirSala, desligarLinkDeVisitante, encerrarSala, entrarComoVisitante, entrarNaSala, estadoDaSala,
+  hashDoLinkDeVisitante, mesDoOrcamento, minutosPessoaDoMes, novoLinkDeVisitante, receberAvisoDaSala, tirarDaSala, usarClienteDaSalaNosTestes, verLinkDeVisitante,
 } from "./sala-de-video";
 import { deletePrivateMeeting } from "./meeting-service";
 
@@ -26,7 +33,8 @@ import { deletePrivateMeeting } from "./meeting-service";
  * A sala de vídeo (V1) contra um banco real DE TESTE, com o Daily dublado (a
  * suíte nunca chama o Daily de verdade): quem abre (Prata ou acima), a sala
  * por reunião, a ficha da dona, das participantes da R1b e dos visitantes, o
- * link de visitante só pelo hash, o teto de 8 pessoas, os avisos do Daily
+ * link de visitante só pelo hash, a entrada fechada sem o texto do aviso e a
+ * dona tirando alguém (V3), o teto de 8 pessoas, os avisos do Daily
  * (webhook) na conta do mês, o encerrar, a lixeira, a exclusão da reunião e o
  * teto do orçamento com o aviso de 80%. Sem DATABASE_URL_TESTES, o arquivo se
  * pula.
@@ -46,10 +54,11 @@ const NOME_DA_ANA = `Ana Sala ${sufixo()}`;
 const R = {
   PRINCIPAL: crypto.randomUUID(), LIXEIRA: crypto.randomUUID(), CHEIA: crypto.randomUUID(), EXCLUIR: crypto.randomUUID(),
   LIXEIRA_DEPOIS: crypto.randomUUID(), FALHA: crypto.randomUUID(), ORC1: crypto.randomUUID(), ORC2: crypto.randomUUID(), ORC3: crypto.randomUUID(),
+  TIRAR: crypto.randomUUID(),
 };
 const TODAS = Object.values(R);
 const AGORA = Date.now();
-const AVISO = { aceito: true, versao: VERSAO_VIGENTE_DO_AVISO_DE_GRAVACAO };
+const AVISO = { aceito: true, versao: "sala-teste" };
 const TITULO_DO_AVISO = "Salas de vídeo: orçamento do mês em 80%";
 const VARIAVEIS = ["DAILY_API_KEY", "DAILY_DOMINIO", "DAILY_WEBHOOK_SEGREDO"] as const;
 
@@ -67,8 +76,12 @@ const daily = {
   criadas: [] as Array<{ nome: string; expiraEm: number; pessoasMax: number }>,
   fichas: [] as Array<{ sala: string; nome: string; idDaPessoa: string; dona: boolean; expiraEm: number }>,
   apagadas: [] as string[],
+  tiradas: [] as Array<{ sala: string; idDaPessoa: string }>,
   falharCriar: false,
   falharFicha: false,
+  falharTirar: false,
+  /** Roda enquanto o "Daily" emite a ficha: é onde cabe a corrida com a dona. */
+  duranteAFicha: null as null | (() => Promise<unknown>),
 };
 const dubleDoDaily: ClienteDoDaily = {
   enderecoDaSala: nome => `https://marquesa.daily.co/${nome}`,
@@ -80,7 +93,14 @@ const dubleDoDaily: ClienteDoDaily = {
   async emitirFicha(opcoes) {
     if (daily.falharFicha) { daily.falharFicha = false; throw new FalhaDoDaily("dublê: o Daily não respondeu"); }
     daily.fichas.push(opcoes);
+    const durante = daily.duranteAFicha;
+    daily.duranteAFicha = null;
+    await durante?.();
     return `ficha-${opcoes.idDaPessoa}`;
+  },
+  async tirarDaChamada(opcoes) {
+    if (daily.falharTirar) { daily.falharTirar = false; throw new FalhaDoDaily("dublê: o Daily não respondeu"); }
+    daily.tiradas.push(opcoes);
   },
   async apagarSala(nome) { daily.apagadas.push(nome); },
 };
@@ -145,11 +165,11 @@ describe.skipIf(!temBanco)("Sala de vídeo (integração, Daily dublado)", () =>
     const por = (openId: string) => linhas.find(linha => linha.openId === openId)!;
     [dona, bronze, ana, estranha, presidente] = [por(DONA), por(BRONZE), por(ANA), por(ESTRANHA), por(PRESIDENTE)];
     await db.insert(meetings).values(TODAS.map(id => reuniao(id, id === R.LIXEIRA ? { trashedAt: AGORA } : {})));
-    // A Ana participa da reunião principal (R1b, ativa).
-    await db.insert(meetingParticipants).values({
-      id: crypto.randomUUID(), meetingId: R.PRINCIPAL, ownerId: DONA, userId: ana.id, status: "active", source: "connection",
+    // A Ana participa da reunião principal e da de tirar (R1b, ativa).
+    await db.insert(meetingParticipants).values([R.PRINCIPAL, R.TIRAR].map(meetingId => ({
+      id: crypto.randomUUID(), meetingId, ownerId: DONA, userId: ana.id, status: "active" as const, source: "connection" as const,
       inviteTokenHash: null, invitedAt: AGORA, expiresAt: null, acceptedAt: AGORA, createdAt: AGORA, updatedAt: AGORA,
-    });
+    })));
   });
 
   afterAll(async () => {
@@ -240,7 +260,7 @@ describe.skipIf(!temBanco)("Sala de vídeo (integração, Daily dublado)", () =>
     const db = (await getDb())!;
     const presencas = await db.select().from(meetingRoomPresences).where(and(eq(meetingRoomPresences.roomId, sala.id), eq(meetingRoomPresences.userId, ana.id)));
     expect(presencas).toHaveLength(1);
-    expect(presencas[0]).toMatchObject({ id: fichaDaAna.idDaPessoa, role: "participant", ownerId: DONA, noticeVersion: VERSAO_VIGENTE_DO_AVISO_DE_GRAVACAO });
+    expect(presencas[0]).toMatchObject({ id: fichaDaAna.idDaPessoa, role: "participant", ownerId: DONA, noticeVersion: AVISO.versao });
   });
 
   it("o Daily não emite a ficha: SALA_FORNECEDOR_FALHOU, e o lugar volta (a ficha vence na hora)", async () => {
@@ -264,21 +284,23 @@ describe.skipIf(!temBanco)("Sala de vídeo (integração, Daily dublado)", () =>
     expect(linha.guestLinkHash).not.toContain(segredo);
 
     const pagina = await verLinkDeVisitante(segredo, "rede-link");
-    expect(pagina).toEqual({ valido: true, nomeDaDona: NOME_DA_DONA, expiraEm: sala.expiresAt, versaoDoAviso: VERSAO_VIGENTE_DO_AVISO_DE_GRAVACAO });
+    expect(pagina).toEqual({ valido: true, nomeDaDona: NOME_DA_DONA, expiraEm: sala.expiresAt, versaoDoAviso: AVISO.versao });
     expect(JSON.stringify(pagina)).not.toContain("Reunião secreta");
 
     const doVisitante = await entrarComoVisitante(segredo, "  Carla   Visitante ", AVISO, "rede-link");
     expect(doVisitante.papel).toBe("guest");
     expect(daily.fichas.at(-1)).toMatchObject({ nome: "Carla Visitante", dona: false });
     const [visitante] = await db.select().from(meetingRoomPresences).where(and(eq(meetingRoomPresences.roomId, sala.id), eq(meetingRoomPresences.role, "guest")));
-    expect(visitante).toMatchObject({ userId: null, guestName: "Carla Visitante", ownerId: DONA, noticeVersion: VERSAO_VIGENTE_DO_AVISO_DE_GRAVACAO });
+    expect(visitante).toMatchObject({ userId: null, guestName: "Carla Visitante", ownerId: DONA, noticeVersion: AVISO.versao });
 
     // O estado: a dona vê quem recebeu ficha, só pelo nome; a participante, só a sala; a estranha, nada.
     const daDona = await estadoDaSala(dona, R.PRINCIPAL);
-    expect(daDona).toMatchObject({ disponivel: true, papel: "dona", podeAbrir: true, sala: { id: sala.id, linkLigado: true } });
+    expect(daDona).toMatchObject({ disponivel: true, papel: "dona", podeAbrir: true, entradaLiberada: true, sala: { id: sala.id, linkLigado: true } });
     const nomes = daDona.disponivel && daDona.papel === "dona" ? daDona.sala!.pessoas.map(pessoa => `${pessoa.papel}:${pessoa.nome}`) : [];
     expect(nomes).toEqual(expect.arrayContaining([`owner:${NOME_DA_DONA}`, `participant:${NOME_DA_ANA}`, "guest:Carla Visitante"]));
-    expect(await estadoDaSala(ana, R.PRINCIPAL)).toEqual({ disponivel: true, papel: "participante", podeAbrir: false, sala: { id: sala.id, expiraEm: sala.expiresAt } });
+    expect(await estadoDaSala(ana, R.PRINCIPAL)).toEqual({
+      disponivel: true, papel: "participante", podeAbrir: false, versaoDoAviso: AVISO.versao, sala: { id: sala.id, expiraEm: sala.expiresAt, tirada: false },
+    });
     expect(await recusa(estadoDaSala(estranha, R.PRINCIPAL))).toMatchObject({ code: "NOT_FOUND", message: RECUSAS_DA_SALA.reuniaoNaoEncontrada });
 
     // Trocar o segredo: o antigo para de abrir.
@@ -289,6 +311,105 @@ describe.skipIf(!temBanco)("Sala de vídeo (integração, Daily dublado)", () =>
     await desligarLinkDeVisitante(dona, sala.id, prova(dona));
     expect(await verLinkDeVisitante(novo, "rede-link")).toEqual({ valido: false });
     expect((await estadoDaSala(dona, R.PRINCIPAL)) as { sala: { linkLigado: boolean } }).toMatchObject({ sala: { linkLigado: false } });
+  });
+
+  it("sem o texto do aviso: a dona abre e entra; a participante, o visitante e o link ficam fechados, mesmo o link criado antes", async () => {
+    const aberta = await abrir(R.TIRAR);
+    const { segredo } = await novoLinkDeVisitante(dona, aberta.salaId, prova(dona));
+    const fichasAntes = daily.fichas.length;
+    avisoDaSala.versoes = [];
+    try {
+      expect(await recusa(entrarNaSala(ana, aberta.salaId, AVISO))).toMatchObject({ code: "PRECONDITION_FAILED", message: RECUSAS_DA_SALA.entradaFechada });
+      expect(await recusa(entrarComoVisitante(segredo, "Carla", AVISO, "rede-fechada"))).toMatchObject({ message: RECUSAS_DA_SALA.entradaFechada });
+      expect(await verLinkDeVisitante(segredo, "rede-fechada")).toEqual({ valido: false });
+      expect(await recusa(novoLinkDeVisitante(dona, aberta.salaId, prova(dona)))).toMatchObject({ message: RECUSAS_DA_SALA.entradaFechada });
+      expect(daily.fichas).toHaveLength(fichasAntes);
+      // Quem não é da reunião continua sem saber se a sala existe.
+      expect(await recusa(entrarNaSala(estranha, aberta.salaId, AVISO))).toMatchObject({ code: "NOT_FOUND", message: RECUSAS_DA_SALA.salaNaoEncontrada });
+      expect(await estadoDaSala(dona, R.TIRAR)).toMatchObject({ papel: "dona", entradaLiberada: false, sala: { id: aberta.salaId } });
+      expect(await estadoDaSala(ana, R.TIRAR)).toMatchObject({ papel: "participante", versaoDoAviso: null });
+      expect((await entrarNaSala(dona, aberta.salaId, null)).papel).toBe("owner");
+    } finally {
+      avisoDaSala.versoes = ["sala-teste"];
+    }
+  });
+
+  it("tirar: só a dona, só quem está nesta sala e nunca ela mesma", async () => {
+    const { salaId } = await abrir(R.TIRAR);
+    await entrarNaSala(ana, salaId, AVISO);
+    const daAna = daily.fichas.at(-1)!.idDaPessoa;
+    await entrarNaSala(dona, salaId, null);
+    const daDona = daily.fichas.at(-1)!.idDaPessoa;
+    for (const conta of [ana, estranha, presidente]) {
+      expect(await recusa(tirarDaSala(conta, salaId, daAna, prova(conta)))).toMatchObject({ code: "NOT_FOUND", message: RECUSAS_DA_SALA.salaNaoEncontrada });
+    }
+    const daOutraSala = (await (await getDb())!.select({ id: meetingRoomPresences.id }).from(meetingRoomPresences)
+      .where(and(eq(meetingRoomPresences.ownerId, DONA), eq(meetingRoomPresences.guestName, "Carla Visitante"))).limit(1))[0].id;
+    for (const presenca of [daDona, daOutraSala, crypto.randomUUID()]) {
+      expect(await recusa(tirarDaSala(dona, salaId, presenca, prova(dona)))).toMatchObject({ code: "NOT_FOUND", message: RECUSAS_DA_SALA.pessoaNaoEncontrada });
+    }
+    expect(daily.tiradas).toEqual([]);
+  });
+
+  it("tirar a participante: sai da chamada pelo id da presença, não recebe outra ficha, e o link de visitante continua", async () => {
+    const sala = await salaDaReuniao(R.TIRAR);
+    await novoLinkDeVisitante(dona, sala.id, prova(dona));
+    const db = (await getDb())!;
+    const daAna = async () => (await db.select().from(meetingRoomPresences)
+      .where(and(eq(meetingRoomPresences.roomId, sala.id), eq(meetingRoomPresences.userId, ana.id))))[0];
+    const presencaId = (await daAna()).id;
+
+    // O Daily falha: a marca já vale (nenhuma ficha nova), e a dona tenta de novo.
+    daily.falharTirar = true;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await recusa(tirarDaSala(dona, sala.id, presencaId, prova(dona)))).toMatchObject({ code: "SERVICE_UNAVAILABLE", message: RECUSAS_DA_SALA.fornecedorFalhou });
+    vi.restoreAllMocks();
+    expect(await recusa(entrarNaSala(ana, sala.id, AVISO))).toMatchObject({ code: "FORBIDDEN", message: RECUSAS_DA_SALA.tiradaDaSala });
+    expect(await tirarDaSala(dona, sala.id, presencaId, prova(dona))).toEqual({ linkDesligado: false });
+    expect(daily.tiradas).toEqual([{ sala: sala.providerRoomName, idDaPessoa: presencaId }]);
+
+    const depois = await daAna();
+    expect(depois.removedAt).not.toBeNull();
+    expect(depois.tokenExpiresAt).toBe(depois.removedAt);
+    expect((await salaDaReuniao(R.TIRAR)).guestLinkHash).not.toBeNull();
+    expect(await estadoDaSala(ana, R.TIRAR)).toMatchObject({ sala: { id: sala.id, tirada: true } });
+    const estado = await estadoDaSala(dona, R.TIRAR);
+    const pessoas = estado.disponivel && estado.papel === "dona" ? estado.sala!.pessoas : [];
+    expect(pessoas.find(pessoa => pessoa.id === presencaId)).toMatchObject({ papel: "participant", nome: NOME_DA_ANA, tirada: true });
+    // A segunda chamada só repetiu o pedido ao Daily: uma linha de auditoria, sem nome.
+    const auditoria = await db.select().from(auditLogs).where(and(eq(auditLogs.userId, dona.id), eq(auditLogs.action, ACAO_PESSOA_TIRADA)));
+    expect(auditoria).toHaveLength(1);
+    expect(auditoria[0]).toMatchObject({ resourceId: R.TIRAR });
+    expect(JSON.stringify(auditoria[0].details)).not.toContain(NOME_DA_ANA);
+  });
+
+  it("tirar o visitante também desliga o link (ele voltaria com outro nome); o link novo funciona", async () => {
+    const sala = await salaDaReuniao(R.TIRAR);
+    const { segredo } = await novoLinkDeVisitante(dona, sala.id, prova(dona));
+    await entrarComoVisitante(segredo, "Visitante Tirado", AVISO, "rede-tirar");
+    const presencaId = daily.fichas.at(-1)!.idDaPessoa;
+    expect(await tirarDaSala(dona, sala.id, presencaId, prova(dona))).toEqual({ linkDesligado: true });
+    expect(daily.tiradas.at(-1)).toEqual({ sala: sala.providerRoomName, idDaPessoa: presencaId });
+    expect(await recusa(entrarComoVisitante(segredo, "Outro Nome", AVISO, "rede-tirar"))).toMatchObject({ code: "NOT_FOUND", message: RECUSAS_DA_SALA.linkInvalido });
+
+    const { segredo: novo } = await novoLinkDeVisitante(dona, sala.id, prova(dona));
+    // Tirar de novo quem já saiu não derruba o link novo.
+    expect(await tirarDaSala(dona, sala.id, presencaId, prova(dona))).toEqual({ linkDesligado: false });
+    expect((await entrarComoVisitante(novo, "Outra Visitante", AVISO, "rede-tirar")).papel).toBe("guest");
+  });
+
+  it("a corrida: quem é tirado enquanto o Daily emite a ficha não a recebe; com a sala encerrada, também não", async () => {
+    const sala = await salaDaReuniao(R.TIRAR);
+    const { segredo } = await novoLinkDeVisitante(dona, sala.id, prova(dona));
+    daily.duranteAFicha = () => tirarDaSala(dona, sala.id, daily.fichas.at(-1)!.idDaPessoa, prova(dona));
+    expect(await recusa(entrarComoVisitante(segredo, "Tirada na corrida", AVISO, "rede-corrida")))
+      .toMatchObject({ code: "FORBIDDEN", message: RECUSAS_DA_SALA.tiradaDaSala });
+
+    daily.duranteAFicha = () => encerrarSala(dona, sala.id, prova(dona));
+    expect(await recusa(entrarNaSala(dona, sala.id, null))).toMatchObject({ code: "PRECONDITION_FAILED", message: RECUSAS_DA_SALA.salaEncerrada });
+    // Na sala encerrada não há quem tirar.
+    expect(await recusa(tirarDaSala(dona, sala.id, daily.fichas.at(-1)!.idDaPessoa, prova(dona))))
+      .toMatchObject({ code: "PRECONDITION_FAILED", message: RECUSAS_DA_SALA.salaEncerrada });
   });
 
   it("o teto de 8 pessoas na hora da ficha, contando a dona e os visitantes; quem sai devolve o lugar", async () => {

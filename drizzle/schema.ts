@@ -2821,12 +2821,14 @@ export const meetingRooms = mysqlTable("meeting_rooms", {
 // visitante sem conta pelo link (guest, sem userId, só com o nome que digitou
 // em guest_name). owner_id é a dona da SALA, também na linha de quem não é ela:
 // a presença pertence à reunião da dona e sai com ela. Guarda o aceite do aviso
-// de gravação (a versão e a hora), a validade da ficha, a entrada (a primeira) e
+// da sala (a versão e a hora), a validade da ficha, a entrada (a primeira) e
 // a saída (a última) que o fornecedor avisou, e o tempo somado na sala. A sessão
 // aberta (open_session_*) e a última fechada (last_session_id) deixam o aviso
 // repetido do fornecedor sem efeito. A conta tem uma linha por sala (reaproveitada
 // a cada ficha); o visitante, uma por entrada. O id da linha vai ao fornecedor como
 // o identificador da pessoa na ficha: nunca o users.id, o e-mail ou o telefone.
+// removed_at é a hora em que a dona tirou a pessoa da sala (V3): a linha não
+// recebe outra ficha.
 export const meetingRoomPresences = mysqlTable("meeting_room_presences", {
   id: varchar("id", { length: 36 }).primaryKey(),
   roomId: varchar("room_id", { length: 36 }).notNull(),
@@ -2844,6 +2846,7 @@ export const meetingRoomPresences = mysqlTable("meeting_room_presences", {
   openSessionId: varchar("open_session_id", { length: 64 }),
   openSessionSince: bigint("open_session_since", { mode: "number" }),
   lastSessionId: varchar("last_session_id", { length: 64 }),
+  removedAt: bigint("removed_at", { mode: "number" }),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
 }, (table) => ({

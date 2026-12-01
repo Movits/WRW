@@ -62,6 +62,7 @@ const duble = vi.hoisted(() => {
   };
 });
 
+vi.mock("@/components/sala/SalaNaReuniao", () => ({ SalaNaReuniao: ({ meetingId }: { meetingId: string }) => <div data-testid="sala-na-reuniao" data-reuniao={meetingId}/> }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() } }));
 vi.mock("@/components/AppHeader", () => ({ AppHeader: () => null }));
 // A gravação em partes: os testes de gravação em curso rodam nos dois modos

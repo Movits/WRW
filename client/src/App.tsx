@@ -3,6 +3,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { lazy, Suspense } from "react";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { GuardaDaPaginaDaSala } from "./components/GuardaDaPaginaDaSala";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { RetomadaDasPartes } from "./components/RetomadaDasPartes";
 import { RegistroDoPush } from "./components/RegistroDoPush";
@@ -47,6 +48,8 @@ const ReuniaoCompartilhada = lazy(() => import("./pages/ReuniaoCompartilhada"));
 const EquipeDaPasta = lazy(() => import("./pages/EquipeDaPasta"));
 const ConviteDaEquipe = lazy(() => import("./pages/ConviteDaEquipe"));
 const ReuniaoDaEquipe = lazy(() => import("./pages/ReuniaoDaEquipe"));
+const SalaDeVideo = lazy(() => import("./pages/SalaDeVideo"));
+const VisitanteDaSala = lazy(() => import("./pages/VisitanteDaSala"));
 
 // O cabeçalho da área logada entra pelo mesmo caminho das páginas (lazy) para
 // não engordar o pacote da landing, que não o usa. `lazy` só aceita export
@@ -139,6 +142,12 @@ function Router() {
         {/* O link aberto de uma reunião (12/11/2026): público, sem conta. O
             caminho é ROTA_DA_REUNIAO_ABERTA, de shared/rotas.ts. */}
         <Route path="/r/:token" component={ReuniaoAberta} />
+
+        {/* O visitante sem conta na sala de vídeo (V3): público. O segredo do
+            link vem depois do #, nunca no caminho, e a página tem os mesmos
+            cabeçalhos de /sala/:id. O caminho é ROTA_DO_VISITANTE_DA_SALA, de
+            shared/rotas.ts. */}
+        <Route path="/visitante-da-sala" component={VisitanteDaSala} />
 
         {/* O convite de uma entidade ao app (a base das associações, N1): público, sem conta.
             O caminho é ROTA_DO_CONVITE_DA_ENTIDADE, de shared/entidades.ts; /convite/:token é
@@ -287,6 +296,16 @@ function Router() {
           </TelaAutenticada>
         </Route>
 
+        {/* A sala de vídeo de uma reunião (V2), com o id da reunião. O caminho é
+            ROTA_DA_SALA, de shared/rotas.ts, e o servidor manda cabeçalhos
+            próprios nela: entrar e sair recarregam a página
+            (GuardaDaPaginaDaSala, no fim deste arquivo). */}
+        <Route path="/sala/:id">
+          <TelaAutenticada>
+            <SalaDeVideo />
+          </TelaAutenticada>
+        </Route>
+
         {/* Os espaços de equipe (R2): o convite (/convite-da-equipe/{token}, só
             logada), a equipe da pasta (reuniões, tarefas, agenda e membras) e a
             reunião da equipe lida pela membra. Os caminhos são de shared/rotas.ts. */}
@@ -380,7 +399,9 @@ function App() {
           {/* abstract-bg aplica o fundo azul-escuro com formas retangulares em TODAS as páginas */}
           <div className="abstract-bg min-h-screen">
             <PageTransition>
-              <Router />
+              <GuardaDaPaginaDaSala carregando={<PageLoader />}>
+                <Router />
+              </GuardaDaPaginaDaSala>
             </PageTransition>
           </div>
         </TooltipProvider>

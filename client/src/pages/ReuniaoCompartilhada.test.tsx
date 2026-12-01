@@ -15,6 +15,7 @@ const duble = vi.hoisted(() => ({
   navegar: vi.fn(),
   leitura: null as null | { token: string; naoEncontrada?: unknown },
 }));
+vi.mock("@/components/sala/SalaNaReuniao", () => ({ SalaNaReuniao: ({ meetingId }: { meetingId: string }) => <div data-testid="sala-na-reuniao" data-reuniao={meetingId}/> }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("wouter", async original => ({ ...(await original<typeof import("wouter")>()), useLocation: () => ["/", duble.navegar] }));
 vi.mock("@/lib/trpc", () => ({
@@ -55,6 +56,15 @@ describe("a reunião compartilhada com a participante", () => {
     expect(screen.getByText("Ana (você)")).toBeInTheDocument();
     expect(screen.getByText("Bia")).toBeInTheDocument();
     expect(duble.leitura?.naoEncontrada).toBeTruthy();
+  });
+
+  it("a sala de vídeo (V3) aparece só com a participação confirmada", () => {
+    const { unmount } = abrir();
+    expect(screen.getByTestId("sala-na-reuniao")).toHaveAttribute("data-reuniao", ID);
+    unmount();
+    duble.participantes.data = undefined;
+    abrir();
+    expect(screen.queryByTestId("sala-na-reuniao")).not.toBeInTheDocument();
   });
 
   it("sair pede confirmação, sai pelo id da reunião e volta à lista", async () => {

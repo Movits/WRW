@@ -3,8 +3,8 @@ import crypto from "node:crypto";
 /**
  * O único módulo do servidor que fala com o Daily, o fornecedor da sala de
  * vídeo (V1 do estudo docs/arquitetura/sala-de-video.md; decisão do Roberto de
- * 24/11/2026). Faz quatro coisas: lê a configuração do ambiente, cria a sala,
- * emite a ficha de entrada de cada pessoa e apaga a sala; e confere a
+ * 24/11/2026). Lê a configuração do ambiente, cria e apaga a sala, emite a ficha
+ * de entrada de cada pessoa e tira uma pessoa da chamada (V3); e confere a
  * assinatura e lê o corpo dos avisos (webhook) que o Daily manda. Trocar de
  * fornecedor (o LiveKit, por exemplo) refaz este módulo e a tela da sala, não
  * as regras de server/sala-de-video.ts.
@@ -17,7 +17,12 @@ import crypto from "node:crypto";
  * - a unidade do cabeçalho X-Webhook-Timestamp não está escrita: aceitamos
  *   segundos ou milissegundos;
  * - a assinatura é conferida sobre o corpo CRU (a documentação mostra o
- *   JSON.stringify do corpo, que é o mesmo texto quando o Daily não reformata).
+ *   JSON.stringify do corpo, que é o mesmo texto quando o Daily não reformata);
+ * - tirar uma pessoa (POST /rooms/:nome/eject, lido em 01/12/2026): a
+ *   documentação não diz quanto tempo o `ban` dura, se ele barra outra ficha com
+ *   o mesmo user_id nem o que o Daily responde quando a pessoa não está na
+ *   chamada. Por isso quem não deixa voltar é o servidor (removed_at, em
+ *   server/sala-de-video.ts), e o `ban` só reforça.
  *
  * A suíte nunca chama o Daily de verdade: quem cria o cliente passa o `fetch`,
  * e o padrão (o fetch global) recusa rodar dentro do Vitest.
@@ -121,16 +126,26 @@ export type ClienteDoDaily = {
   /**
    * Cria a sala privada (só entra quem tem ficha), no servidor de São Paulo, com
    * o fim em `expiraEm` (quem estiver dentro sai no fim) e o teto de pessoas.
-   * Sem compartilhar a tela, sem chat e sem gravação no Daily: a V1 não tem
-   * nenhum dos três (a gravação é a do aparelho da dona, na V4).
+   * Quem está na sala pode compartilhar a tela (decisão do Roberto de
+   * 26/11/2026; a tela conta como vídeo no preço, e o orçamento já usa esse
+   * preço). Sem chat e sem gravação no Daily (a gravação é a do aparelho da
+   * dona, na V4).
    */
   criarSala(opcoes: { nome: string; expiraEm: number; pessoasMax: number }): Promise<{ nome: string; url: string }>;
   /**
    * A ficha de entrada de uma pessoa: o nome que aparece na sala, o
    * identificador opaco (o id da presença, até 36 caracteres) e, para a dona, o
-   * papel de dona da sala. Vale até `expiraEm`.
+   * papel de dona da sala. Vale até `expiraEm`. Toda ficha pode compartilhar a
+   * tela, a do visitante também: para tirar de alguém, é aqui (o Daily obedece
+   * ao valor da ficha e ao da sala, e qualquer um dos dois desliga).
    */
   emitirFicha(opcoes: { sala: string; nome: string; idDaPessoa: string; dona: boolean; expiraEm: number }): Promise<string>;
+  /**
+   * Tira da chamada quem entrou com esse identificador (o id da presença) e
+   * pede ao Daily que não a deixe entrar de novo com ele. Na sala que já não
+   * existe não há quem tirar.
+   */
+  tirarDaChamada(opcoes: { sala: string; idDaPessoa: string }): Promise<void>;
   /** Apaga a sala: quem está dentro sai na hora. A sala que já não existe conta como apagada. */
   apagarSala(nome: string): Promise<void>;
   /** O endereço da sala para a tela entrar (o SDK do cliente usa o endereço e a ficha). */
@@ -177,7 +192,7 @@ export function criarClienteDoDaily(configuracao: ConfiguracaoDoDaily, busca: Bu
           eject_at_room_exp: true,
           max_participants: pessoasMax,
           geo: REGIAO_DA_SALA,
-          enable_screenshare: false,
+          enable_screenshare: true,
           enable_chat: false,
           enable_knocking: false,
         },
@@ -196,11 +211,16 @@ export function criarClienteDoDaily(configuracao: ConfiguracaoDoDaily, busca: Bu
           user_id: idDaPessoa,
           is_owner: dona,
           exp: emSegundos(expiraEm),
-          enable_screenshare: false,
+          enable_screenshare: true,
         },
       });
       if (typeof resposta.token !== "string" || !resposta.token) throw new FalhaDoDaily("o Daily não devolveu a ficha");
       return resposta.token;
+    },
+
+    async tirarDaChamada({ sala, idDaPessoa }) {
+      if (!NOME_DA_SALA.test(sala)) throw new FalhaDoDaily("nome de sala fora do formato");
+      await chamar("POST", `/rooms/${encodeURIComponent(sala)}/eject`, { user_ids: [idDaPessoa], ban: true }, true);
     },
 
     async apagarSala(nome) {

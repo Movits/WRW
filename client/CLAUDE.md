@@ -29,6 +29,17 @@ Query). Front e API na mesma origem: não há proxy de dev.
   `PresidentPanel` e `LegalPage` continuam em pt-BR fixo (na `LegalPage`, porque o
   documento jurídico só existe em português), e a maioria dos componentes compartilhados
   não traduz.
+- **Sala de vídeo (V2 e V3):** `/sala/{id da reunião}`, com conta (`pages/SalaDeVideo.tsx`),
+  e `/visitante-da-sala`, pública (`pages/VisitanteDaSala.tsx`), com as peças em
+  `components/sala/`; o cartão na reunião é o `SalaNaReuniao`. Quem não é a dona só liga a
+  câmera e o microfone depois do aceite, com o texto de `lib/texto-do-aviso-da-sala.ts`
+  (vazio até o da Cris: entrada fechada). O segredo do link vem no `#`, sai do endereço ao
+  abrir (`lib/segredo-do-visitante.ts`) e nunca vai em caminho, busca ou consulta. Só `lib/sala-do-daily.ts` fala com o Daily, por import dinâmico e
+  com `avoidEval`, que não pode sair (a CSP não tem `'unsafe-eval'`); nos testes, o SDK é
+  sempre um dublê. As duas páginas têm cabeçalhos próprios (a CSP e a câmera), que valem pela
+  carga: `GuardaDaPaginaDaSala`, no `App.tsx`, recarrega ao entrar e ao sair, menos com a
+  sessão ocupada ou, ao sair, com uma mutação em andamento (a entrada espera as mutações).
+  Link novo para a sala usa `rotaDaSala` e não precisa recarregar nada.
 - **Match na tela:** `pages/IntelligentMatches.tsx` usa funções de `shared/tipo-da-oferta.ts`;
   as regras dos motores estão em `server/CLAUDE.md`.
 - **Código morto conhecido** (não construa sobre ele): `ComponentShowcase` e `AIChatBox`

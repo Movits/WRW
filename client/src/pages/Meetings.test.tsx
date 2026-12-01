@@ -77,6 +77,7 @@ const duble = vi.hoisted(() => {
 });
 
 // warning e dismiss: o Iniciar da gravação em partes (a única desde a G14) fecha os avisos da gravação anterior.
+vi.mock("@/components/sala/SalaNaReuniao", () => ({ SalaNaReuniao: ({ meetingId }: { meetingId: string }) => <div data-testid="sala-na-reuniao" data-reuniao={meetingId}/> }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() } }));
 // A gravação em partes (o padrão desde a G13b) retoma, a cada 30 s, o que
 // ficou no aparelho, com a página aberta em qualquer das três rotas: o relógio

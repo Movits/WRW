@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { resolve } from "node:path";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import helmet from "helmet";
-import { montarDiretivasCsp } from "./_core/csp";
+import { montarDiretivasCsp, ORIGENS_DO_CODIGO_DO_DAILY } from "./_core/csp";
 
 /**
  * A Content-Security-Policy por ambiente.
@@ -59,6 +61,51 @@ describe("CSP: script-src por ambiente", () => {
     expect(producao.imgSrc).toEqual(["'self'", "data:", "https:", "blob:"]);
     expect(producao.connectSrc).toEqual(["'self'", "wss:", "https:"]);
     expect(producao.frameAncestors).toEqual(["'none'"]);
+  });
+
+  // Pedido do estudo da sala de vídeo (V2; a correção do Gabriel na #243): a
+  // sala é uma tela nossa, e nada do site abre um quadro de outro site.
+  it("frame-src 'none' em todo ambiente e em toda página, a da sala também", () => {
+    for (const emDesenvolvimento of [true, false]) {
+      for (const paginaDaSala of [true, false]) {
+        const d = montarDiretivasCsp(emDesenvolvimento, paginaDaSala);
+        expect(d.frameSrc).toEqual(["'none'"]);
+        // Sem child-src, que valeria no lugar do frame-src se ele saísse.
+        expect(d).not.toHaveProperty("childSrc");
+      }
+    }
+  });
+});
+
+describe("CSP: a página da sala de vídeo", () => {
+  it("ganha só as origens do código do Daily no script-src, sem unsafe-* novo, e mais nada muda", () => {
+    for (const emDesenvolvimento of [true, false]) {
+      const doSite = montarDiretivasCsp(emDesenvolvimento);
+      const daSala = montarDiretivasCsp(emDesenvolvimento, true);
+      expect(daSala.scriptSrc).toEqual([...doSite.scriptSrc, ...ORIGENS_DO_CODIGO_DO_DAILY]);
+      expect(semEnvironment(daSala)).toEqual(semEnvironment(doSite));
+    }
+    expect(montarDiretivasCsp(false, true).scriptSrc.join(" ")).not.toMatch(/unsafe-/);
+  });
+
+  it("as origens são https, um host exato cada, sem curinga", () => {
+    for (const origem of ORIGENS_DO_CODIGO_DO_DAILY) {
+      expect(origem).toMatch(/^https:\/\/c\.[a-z]+\.(?:co|com|net)$/);
+    }
+  });
+
+  // Trocar a versão do SDK pode trocar de onde o código vem. Se isto falhar,
+  // confira o guia do Daily e atualize ORIGENS_DO_CODIGO_DO_DAILY: sem isso a
+  // CSP barra a chamada, e nenhum outro teste vê (a suíte nunca a carrega).
+  it("as origens são as que o SDK instalado usa, na ordem dele", () => {
+    const sdk = readFileSync(resolve(process.cwd(), "node_modules/@daily-co/daily-js/dist/daily-esm.js"), "utf8");
+    const lista = sdk.match(/\["daily\.co"(?:,"[a-z.]+")*\]/)?.[0];
+    expect(lista, "a lista de domínios do SDK").toBeDefined();
+    const dominios = JSON.parse(lista!) as string[];
+    expect(dominios.map(dominio => `https://c.${dominio}`)).toEqual(ORIGENS_DO_CODIGO_DO_DAILY);
+    expect(sdk).toMatch(/"https:\/\/c\."\.concat\(\w+,"\/call-machine\/versioned\/"/);
+    // O caminho sem eval, que põe o arquivo por uma tag <script>, continua existindo.
+    expect(sdk).toContain("avoidEval");
   });
 });
 

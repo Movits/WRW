@@ -6,13 +6,18 @@ implementar (reuniões online no próprio app)", com o Nicolas, passado pelo Rob
 em 16/11. O cartão ainda diz WRW. O nome na tela passou a MarquesaMatch em 23/11 e, pela
 confirmação da Cris em 24/11, passa a **Marquesa Global Match** (a troca no código está na
 PR #246); o WRW segue no domínio (`wrwglobal.org`) e na infraestrutura. **A V1 (o
-servidor) está na PR da branch `feat/sala-de-video-v1`, com a API do Daily dublada nos
-testes**; a tela (V2) e o resto ainda não existem. O que a V1 fez diferente do estudo está
-em "A V1 no código", no fim.
+servidor) está na `main` desde 26/11 (PR #268), a V2 (a tela) está na PR #289, e a V3
+(abrir, entrar, convidar e tirar) está na PR da branch `feat/sala-de-video-v3`, que depende
+dela**, as três com o Daily dublado nos testes: a conta no Daily ainda não existe. O que
+cada uma fez diferente do estudo está em "A V1 no código", "A V2 no código" e "A V3 no
+código", no fim. **O texto do aviso da sala, da Cris, ainda não chegou: até lá, só a dona
+entra** (ver "A V3 no código"). A V4 e o resto ainda não existem.
 
 Os preços e as regiões foram vistos nas páginas oficiais dos fornecedores em 24/11/2026,
 em dólar, sem impostos nem câmbio, e mudam sem aviso: confira de novo antes de contratar.
-O que não deu para confirmar numa página oficial vem marcado como "não conferido".
+O que não deu para confirmar numa página oficial vem marcado como "não conferido". O preço
+do Daily foi visto de novo em 29/11/2026, com a tela compartilhada (ver "O orçamento de
+US$ 50 por mês").
 
 ## A decisão (24/11)
 
@@ -36,6 +41,12 @@ O que a decisão muda neste estudo:
 - **os tetos e o orçamento** viram regra do servidor, e não só da tela (ver "O orçamento
   de US$ 50 por mês" e "O que muda no Render");
 - **a R1b** já tem forma concreta na PR #247, e a sala usa as participantes dela.
+
+**Em 26/11, o Roberto decidiu que a sala compartilha a tela**, "como no Meet": quem está na
+reunião mostra a tela do computador, uma janela ou uma aba do navegador, e os outros veem.
+Isso substitui a gravação da aba (H14): toda reunião online acontece dentro do app, e
+nenhuma chamada de fora é gravada. O compartilhar entrou na V2. Vem do cartão do Notion,
+lido em 29/11.
 
 O que ainda depende de resposta está em "O que ainda falta decidir", no fim.
 
@@ -111,13 +122,15 @@ O que bloqueia a sala hoje, de propósito, e muda em qualquer opção:
 
 - **A câmera está proibida no site.** `server/_core/index.ts` manda
   `Permissions-Policy: camera=(), microphone=(self), ...`. Vira `camera=(self)`, com o
-  comentário refeito.
+  comentário refeito. (Na V2, só na página da sala; nas outras, a câmera segue proibida.)
 - **A CSP proíbe frames de outros sites** (`frame-src 'none'` em `server/_core/csp.ts`; o
-  YouTube da H13 abre em aba nova por causa disso). Nenhum teste trava o `frame-src` hoje:
-  o `server/csp.test.ts` trava o `frame-ancestors`. A opção A, abaixo, exige abrir uma
-  exceção; as opções B e C não, e a V2 acrescenta o teste que trava o `frame-src 'none'`.
-  O `connect-src` já aceita `wss:` e `https:`, que é o que o SDK usa para falar com o
-  servidor de vídeo.
+  YouTube da H13 abre em aba nova por causa disso). Nenhum teste travava o `frame-src`: o
+  `server/csp.test.ts` travava o `frame-ancestors`, e a V2 acrescentou o teste que trava o
+  `frame-src 'none'`. A opção A, abaixo, exige abrir uma exceção; as opções B e C não.
+- **A CSP também barra o SDK do Daily**, o que este estudo não tinha visto (corrigido na
+  V2, em 29/11). O `connect-src` já aceita `wss:` e `https:`, que o SDK usa para falar com
+  o servidor de vídeo, mas o código da chamada não vem no pacote: o SDK o baixa do Daily e
+  o executa na página, e o `script-src` só aceita `'self'`. Ver "A V2 no código".
 - **A casca das lojas só pede o microfone no Android** (`mobile/app.json` tem
   `RECORD_AUDIO`, e não `CAMERA`), a ponte (`mobile/ponte.ts`) só trata o pedido de
   microfone, e toda carga fora de `wrwglobal.org` vai para o navegador do sistema
@@ -234,8 +247,13 @@ reuniões de 1 hora com 4 pessoas. Uma sala no teto (8 pessoas por 2 horas) gast
 minutos-pessoa; o mês comporta umas 23 salas assim. O cenário de partida, acima, cabe com
 folga; o médio passa do teto lá pelos 60% do mês, e pediria uns US$ 104.
 
-O Daily cobra pelo uso, e a página de preços vista não fala de um teto de gasto da conta
-(não conferido). Então o teto é nosso, no servidor:
+**A tela compartilhada não é cobrada à parte** (página de preços, 29/11/2026): ela conta
+como vídeo. O preço só de áudio vale para a sessão sem nenhuma trilha de vídeo; se a
+câmera ou a tela for enviada uma vez, a sessão inteira sai pelo preço de vídeo. A conta
+acima e o teto do servidor já usam esse preço, então compartilhar a tela não muda o teto.
+
+O Daily cobra pelo uso e não tem um teto de gasto que pare as chamadas (perguntas
+frequentes da página de preços, 29/11/2026). Então o teto é nosso, no servidor:
 
 - cada presença na sala guarda a entrada e a saída, e o servidor soma os minutos-pessoa do
   mês;
@@ -268,7 +286,9 @@ variáveis no painel). Produção só com o Roberto, como sempre.
 
 - **duas variáveis** no painel, só os nomes no código, como `DAILY_API_KEY` e
   `DAILY_DOMINIO`. Sem elas, a sala some da tela, como as passkeys sem `WEBAUTHN_RP_ID`;
-- **o cabeçalho de permissões** passa a `camera=(self)`. A CSP não muda;
+- **os cabeçalhos da página da sala**: o de permissões passa a `camera=(self)`, e a CSP
+  aceita no `script-src` três endereços do Daily. O resto do site não muda (na versão de
+  25/11, este estudo dizia que a CSP não mudava; ver "A V2 no código");
 - **uma migração**:
   - a tabela das salas: a reunião ligada, a dona, o nome da sala no Daily, o link de
     visitante guardado só pelo hash, criada e encerrada;
@@ -421,6 +441,9 @@ A V1 começa depois que a R1b entrar na `main`, como decidido.
 
 ## Aviso e consentimento
 
+(Na V3, o aviso de quem entra ficou separado do de quem grava, em
+`shared/aviso-da-sala.ts`; ver "A V3 no código".)
+
 Como no gravador: o aviso de gravação é o mesmo, versionado em
 `shared/aviso-de-gravacao.ts`, com a versão gravada em `consent_notice_version` da
 reunião, e a dona confirma, ao gravar, que as pessoas que falam autorizaram (ponto 1 do
@@ -454,7 +477,10 @@ cobre também o visitante sem conta. O texto é da Cris (decisão de 24/11), com
 - **Fora do Brasil.** Dois trechos:
   - o vídeo ao vivo: com o Daily fixado em São Paulo, a mídia passa por servidor no
     Brasil (a empresa e o painel continuam nos EUA); com o LiveKit Cloud, sem região
-    publicada aqui, passa por fora;
+    publicada aqui, passa por fora. Quem está numa rede que bloqueia a ligação direta
+    passa antes por um servidor TURN da Cloudflare ou da Twilio, que o Daily usa (guia de
+    rede dele, 29/11/2026): o TURN só repassa a mídia, ainda cifrada, e a localização dele
+    não foi conferida;
   - a transcrição no Gemini, que já é assim hoje e já está no aviso (ponto 3, arts. 33 a
     36). Nenhuma opção de sala muda isso.
 - **Cifra de ponta a ponta.** O LiveKit oferece cifra de ponta a ponta, em que nem o
@@ -521,14 +547,14 @@ Pela opção B com o Daily e a gravação pelo aparelho. P é pequena, M é méd
 |---|---|---|
 | V0 (docs) | Este estudo, com a decisão de 24/11, e a entrada em `decisoes-tomadas.md` (PR #243). | — |
 | V1 (M, migração) | Servidor da sala: as tabelas das salas e das presenças, a criação da sala no Daily (privada, em São Paulo, 2 horas, 8 pessoas), quem abre (Prata ou acima), a ficha para a dona, as participantes ativas da R1b e os visitantes, o link de visitante pelo hash, o teto do orçamento com o webhook, as variáveis (sem elas a função some), a exclusão de conta e os testes. | a R1b (PR #247) na `main`; a conta no Daily |
-| V2 (M) | Tela da sala em `/sala/:id`: a antessala (testar câmera e microfone, escolher o aparelho), a grade, ligar e desligar câmera e microfone, sair; a Permissions-Policy com `camera=(self)` e o teste que trava o `frame-src 'none'`; os textos nos 10 idiomas. | V1 |
+| V2 (M) | Tela da sala em `/sala/:id`: a antessala (testar câmera e microfone, escolher o aparelho), a grade, ligar e desligar câmera e microfone, compartilhar a tela (decisão de 26/11, só no computador), sair; a Permissions-Policy com `camera=(self)`, a CSP da página da sala e o teste que trava o `frame-src 'none'`; os textos nos 10 idiomas. | V1 |
 | V3 (M) | Convite e entrada: o "Abrir sala" na reunião (só Prata ou acima), as participantes pela R1b, o link de visitante com o nome e o limite de tentativas, o aviso antes de entrar, e a dona desligando o link ou tirando alguém. | V2 |
 | V4 (M) | Gravar a sala (só a dona, só o áudio): o misturador, o `comecar(fluxoDeFora)` na mesma fila de partes, a origem `sala`, o estado "gravando" pelo servidor, o aceite de quem está e de quem entra, a versão nova do aviso (texto da Cris). | V3 |
 | V5 (P) | Agenda: a reunião agendada (H16) ganha a sala como lugar, e o link vai no evento da Google Agenda e no `.ics`. | V3 |
 | M-sala (P, `mobile/`) | Casca: a câmera no Android e na ponte, o texto da câmera no iPhone, o aviso do segundo plano na sala. | V2; a #180 |
 
 Depois, só se o uso pedir: a gravação pelo servidor, as sugestões de nome pela linha do
-tempo de quem fala e a tela nativa no app. O compartilhar tela espera decisão (ver o fim).
+tempo de quem fala e a tela nativa no app.
 
 **Textos de tela:** seguem a `/texto-de-tela`. A marca é a que estiver no código (hoje,
 Marquesa Global Match, pela PR #246), e há testes que barram o nome antigo.
@@ -568,27 +594,27 @@ Marquesa Global Match, pela PR #246), e há testes que barram o nome antigo.
 
 ## O que ainda falta decidir
 
-As oito perguntas da versão de 24/11 foram respondidas (ver "A decisão"). Ficam estas:
+As oito perguntas da versão de 24/11 foram respondidas (ver "A decisão"), e a de
+compartilhar a tela, em 26/11. Ficam estas:
 
-1. **Compartilhar a tela.** O Roberto perguntou em 22/11 se alguém na sala pode mostrar o
-   navegador, uma planilha por exemplo. Com o Daily, dá no computador (Chrome, Edge,
-   Firefox e Safari), mas não no celular. Quem está na sala vê a tela compartilhada; a
-   gravação, que é só de áudio, não a guarda. Com a H14 fora, é o jeito de mostrar algo
-   durante a reunião. Sugestão: entra na V2, só no computador, como um botão a mais. Não
-   conferido: se o Daily cobra a tela compartilhada à parte.
-2. **A conta no Daily:** quem cria, em qual cartão e quem aceita o DPA dele. A V1 não
-   começa sem ela.
-3. **O link de visitante:** sem senha, como proposto, ou com senha opcional, como o link
+1. **A conta no Daily:** quem cria, em qual cartão e quem aceita o DPA dele. A V1 e a V2
+   se testam sem ela, com o Daily dublado; o teste de verdade não começa sem ela.
+2. **O link de visitante:** sem senha, como proposto, ou com senha opcional, como o link
    aberto já pode ter?
-4. **O teto do orçamento:** recusar sala nova ao chegar no teto, como proposto, ou só
+3. **O teto do orçamento:** recusar sala nova ao chegar no teto, como proposto, ou só
    avisar a administração?
+4. **O texto do aviso da sala**, da Cris, para os participantes com conta e os visitantes
+   sem conta. Sem ele, a entrada dessas pessoas fica fechada. O Nicolas perguntou ao
+   Roberto no grupo em 01/12, às 09:32.
+5. **Tirar um visitante desliga o link de visitante**, como a V3 faz, ou não? (Ver "A V3 no
+   código".)
 
 ## A V1 no código
 
 A V1 (`server/sala-de-video.ts`, `server/daily.ts`, `shared/sala-de-video.ts`, migração
-`sala-de-video`) segue o estudo, com as três propostas vetáveis acima: o link de visitante
-sem senha, a sala nova recusada no teto do orçamento e sem compartilhar a tela. Onde
-precisou escolher:
+`sala-de-video`) segue o estudo, com as duas propostas vetáveis acima: o link de visitante
+sem senha e a sala nova recusada no teto do orçamento. Ela nasceu sem compartilhar a tela,
+e a V2 ligou (decisão de 26/11). Onde precisou escolher:
 
 - **O consumo do mês numa tabela à parte** (`consumo_das_salas`, uma linha por sala, sem
   coluna de pessoa). O estudo somava as presenças, mas elas saem com a reunião e com a
@@ -609,9 +635,132 @@ precisou escolher:
 - **Tirar alguém da sala** fica para a V3, como na tabela; a V1 tem o encerrar (a sala sai
   do Daily, o que tira todo mundo).
 
-## Fontes (vistas em 24/11/2026)
+## A V2 no código
 
-- Daily: [preços](https://www.daily.co/pricing/video-sdk/),
+A V2 (`client/src/pages/SalaDeVideo.tsx`, `client/src/components/sala/`, os hooks
+`useAparelhosDaSala`, `useVolumeDaTrilha` e `useChamadaDaSala`) segue a tabela, com o Daily
+isolado em `client/src/lib/sala-do-daily.ts`. O SDK é o `@daily-co/daily-js` 0.95.0, numa
+versão exata (BSD-2-Clause, de 07/11/2026), e só carrega na hora de entrar. Onde precisou
+escolher:
+
+- **A CSP muda, mas só na página da sala.** No modo em que a tela é nossa, o SDK baixa o
+  código da chamada (1,8 MB) de `https://c.daily.co/call-machine/versioned/<versão>/` ou,
+  se esse domínio falhar, de `c.dailywebrtc.com` ou de `c.dailywebrtc.net`. O padrão dele é
+  executar o arquivo com `Function()`, o que pede `'unsafe-eval'`. Com `avoidEval: true`, o
+  arquivo entra por uma tag `<script>`, e basta aceitar esses três endereços no
+  `script-src`, como diz o
+  [guia do Daily](https://docs.daily.co/docs/guides/privacy-and-security/content-security-policy).
+  O guia libera os domínios inteiros (`*.daily.co`); a V2 libera só os hosts que a versão
+  instalada usa, e o `server/csp.test.ts` os confere no pacote: trocar a versão do SDK sem
+  conferir a CSP quebra o teste. O `blob:` e o `worker-src` do guia são do fundo virtual,
+  do cancelamento de ruído e do medidor de volume do Daily, que a sala não usa. Não dá para
+  travar o arquivo por hash (o Daily o troca no mesmo endereço), e uma cópia nossa ficaria
+  sem as correções dele.
+- **Os cabeçalhos valem pela carga da página** (`server/_core/cabecalhos-de-seguranca.ts`):
+  `/sala/{id}` é a única com essa CSP e com `camera=(self)`. No resto do site, o
+  `script-src` segue só `'self'` (o que o exame de produção confere) e a câmera segue
+  proibida. Como a navegação dentro do app não troca os cabeçalhos, entrar na sala ou sair
+  dela recarrega a página (`client/src/components/GuardaDaPaginaDaSala.tsx`). Com uma
+  gravação ou um envio em curso, a sala espera, e só recarrega depois de 3 segundos
+  seguidos sem nenhum dos dois (entre gravar e enviar há um instante livre, e recarregar
+  nele perderia o fim do áudio). A entrada também espera as mutações em andamento, como o
+  envio de uma foto, com o carregando na tela. Quem sai da sala com uma gravação, um envio
+  ou uma mutação em andamento (o Sair da conta ainda precisa apagar as vozes guardadas no
+  aparelho) fica sem a recarga: a política da sala segue até a próxima carga. O servidor, a
+  carga e a guarda decidem pelo mesmo caminho cru, com a mesma decodificação do wouter: se
+  usassem caminhos diferentes, um endereço como `/%73ala/x` recarregaria sem parar.
+- **O `:id` é o da reunião**, e não o da sala: o estado da V1 já responde por ele, e o
+  endereço continua valendo quando a sala fecha e outra abre. A V5 pode usá-lo na agenda.
+- **Só a dona entra.** O "Abrir sala", a entrada das participantes e dos visitantes, com o
+  aviso antes, e o encerrar pela tela são da V3. Até lá, a participante lê que a sala ainda
+  não está disponível (o servidor já a recusaria sem o aceite do aviso).
+- **Compartilhar a tela** é de qualquer pessoa na sala, "como no Meet". A V1 desligava isso
+  na sala e na ficha, e a V2 ligou nas duas (`server/daily.ts`); tirar dos visitantes, na
+  V3, é mudar um valor da ficha. O botão só aparece onde o SDK diz que dá (no computador);
+  no celular, a pessoa só vê. O som oferecido é o da aba, e não o do computador inteiro, que
+  levaria de volta as vozes da sala. Duas pessoas podem mostrar a tela ao mesmo tempo, e as
+  duas aparecem; quem mostra a própria vê um aviso no lugar dela.
+- **Os erros vão ao Daily** (o SDK tem o Sentry dele): vão o endereço aleatório da sala, as
+  opções da chamada e o id da sessão; o nome, os dados da pessoa e a ficha são trocados por
+  "[Filtered]". Nada que a D3 proíba. Isso vem da leitura do SDK; no teste local, com a
+  rede barrada, o relatório de uma entrada que falhou não levava a ficha nem o nome.
+
+**Só a conta de verdade prova:** entrar, ver e ouvir outra pessoa; a tela chegando a outro
+aparelho; a CSP numa chamada inteira; o fim das 2 horas e a sala encerrada, como a tela os
+recebe; a volta depois de uma queda da rede; e o iPhone e o Android.
+
+## A V3 no código
+
+A V3 põe o cartão da sala na reunião da dona e na página da participante
+(`client/src/components/sala/SalaNaReuniao.tsx`), o painel da dona
+(`GestaoDaSala.tsx`, no cartão e dentro da chamada), a entrada das participantes em
+`/sala/{id}` e a página pública do visitante, `/visitante-da-sala`
+(`client/src/pages/VisitanteDaSala.tsx`). No servidor, entra o tirar alguém. Onde precisou
+escolher:
+
+- **Sem o texto da Cris, só a dona entra, e quem recusa é o servidor.** A lista de versões
+  do aviso da sala (`shared/aviso-da-sala.ts`) está vazia. Com ela vazia, participante e
+  visitante não recebem ficha (`SALA_ENTRADA_FECHADA`), a dona não cria link, e um link
+  criado antes não abre. O aviso de gravação não serve no lugar: ele fala com quem grava.
+  A versão e o texto entram juntos (`client/src/lib/texto-do-aviso-da-sala.ts`, com teste);
+  a frase da caixa, "Li e aceito este aviso", também é para a Cris conferir. A câmera e o
+  microfone só abrem depois do aceite, e a presença guarda a versão e a hora dele, no
+  pedido da ficha.
+- **O segredo do link vai depois do `#`** (`/visitante-da-sala#<segredo>`), parte que o
+  navegador não manda ao servidor nem no `Referer`. A página a tira do endereço assim que
+  abre, antes de carregar o SDK (o relatório de erros dele poderia levar o endereço), e a
+  guarda só naquela aba, para recarregar não perder o convite. `verLinkDeVisitante` era uma
+  consulta na V1 e virou mutação: a consulta do tRPC vai por GET, com o segredo no endereço
+  do pedido, que poderia parar no log. O link aparece à dona uma vez, ao criar; depois, só
+  dá para trocar ou desligar.
+- **O link sem senha e a recusa de sala nova no teto do orçamento** seguem a V1. O Roberto
+  ainda pode vetar as duas.
+- **Os limites de tentativas são os da V1:** 30 a cada 10 minutos por rede e 40 por link,
+  em memória (zeram a cada deploy). Conferir o link e entrar gastam o limite da rede; entrar
+  também gasta o do link. Quem está na mesma rede divide o limite. Tirar alguém tem o seu
+  (60 a cada 10 minutos por dona), para as remoções nunca travarem o encerrar.
+- **Tirar alguém** usa o `POST /rooms/{nome}/eject` do Daily, com o id da presença em
+  `user_ids` e `ban: true`. A documentação não diz quanto tempo o `ban` dura, nem se ele
+  barra outra ficha com o mesmo id. Por isso quem não deixa a conta voltar é o nosso banco:
+  a coluna `removed_at` da presença (migração `tirar-da-sala`), conferida antes de pedir a
+  ficha ao Daily e de novo antes de entregá-la. Se o Daily falhar, a marca já vale, a
+  dona vê o erro e o "Tirar" repete o pedido. A auditoria guarda o id da presença, e não
+  o nome.
+- **Tirar um visitante também desliga o link** (vetável): sem conta, não há como reconhecer
+  quem volta pelo mesmo link com outro nome. A confirmação avisa antes. Quem ainda vai
+  entrar precisa de um link novo. Um visitante que já tinha outra ficha ainda pode usá-la
+  nos 10 minutos dela: aparece como outra pessoa, e a dona a tira também.
+- **O id da presença das outras pessoas só chega à tela da dona**, e é por ele que o "Tirar"
+  do quadro acerta a pessoa quando há dois nomes iguais. O SDK conhece esse id em todos os
+  aparelhos, mas ele é aleatório, e só a dona consegue tirar alguém.
+- **Quem é tirado lê que saiu da sala ou que ela foi encerrada:** o que o SDK recebe quando
+  a sala é apagada só a conta de verdade prova, e a frase não afirma o que não sabe.
+- **Sair da reunião não tira da chamada:** quem a dona remove da reunião, ou quem sai dela,
+  não recebe outra ficha (V1), mas fica na chamada em que já está até a dona tirar, a
+  pessoa sair ou a sala fechar. Voltar atrás no "Tirar" também não existe: a pessoa só
+  entra de novo em outra sala.
+- **A situação de cada pessoa na lista** ("na sala", "saiu") vem do webhook. Sem
+  `DAILY_WEBHOOK_SEGREDO`, aparece só "recebeu acesso", e todo mundo continua na lista.
+- **Os cabeçalhos** da V2 valem também em `/visitante-da-sala`, só nesse caminho exato, e o
+  `frame-src` segue `'none'`. A página é pública e tem o `noindex`.
+
+**Só a conta de verdade prova,** além do que está na V2: a pessoa tirada sair na hora, o
+`ban` com a mesma ficha e com uma nova, o que o SDK recebe ao ser tirado e quando a sala é
+apagada, o `eject` de quem não está na chamada, se ele pede plano pago e se o `user_id` da
+ficha chega ao SDK como o id da presença.
+
+## Fontes (vistas em 24/11/2026; as marcadas, em 29 e 30/11 e em 01/12)
+
+- Daily: [preços](https://www.daily.co/pricing/video-sdk/) (de novo em 29/11),
+  [CSP](https://docs.daily.co/docs/guides/privacy-and-security/content-security-policy) (29/11),
+  [rede e TURN](https://docs.daily.co/docs/guides/privacy-and-security/corporate-firewalls-nats-allowed-ip-list) (29/11),
+  [compartilhar a tela](https://docs.daily.co/docs/daily-js/features/screen-sharing) (29/11),
+  [navegadores](https://docs.daily.co/reference/daily-js/static-methods/supported-browser) (29/11),
+  [erros](https://docs.daily.co/reference/daily-js/events/error-events) (29/11 e 01/12),
+  [opções da chamada](https://docs.daily.co/reference/daily-js/types/daily-call-options) (30/11),
+  [estado das trilhas](https://docs.daily.co/reference/daily-js/types/daily-track-state) (30/11),
+  [tirar da chamada](https://docs.daily.co/reference/rest-api/rooms/eject) (01/12),
+  [ficha](https://docs.daily.co/reference/rest-api/meeting-tokens/create-meeting-token) (01/12),
   [região por sala](https://docs.daily.co/reference/rest-api/your-domain/config),
   [bucket da gravação](https://docs.daily.co/reference/rest-api/your-domain/set-domain-config),
   [WebView do iPhone](https://www.daily.co/blog/how-to-load-an-external-html-file-in-an-ios-app),

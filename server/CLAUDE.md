@@ -13,7 +13,7 @@ A entrada real é `server/_core/index.ts` (carrega o `.env` com `dotenv`). Ordem
 migrações no boot (só em produção: roda `scripts/migrar.mjs` como processo filho antes de
 aceitar tráfego; falha aborta a subida e o Render mantém a versão anterior no ar), o
 redirecionamento das páginas do `.onrender.com` ao `FRONTEND_URL` (A8, `_core/redirecionar-ao-dominio.ts`), helmet,
-compression, cabeçalhos de segurança, bloqueio de scanners, rate limit global, body
+a CSP da página (`cspPorPagina`), compression, os outros cabeçalhos de segurança, bloqueio de scanners, rate limit global, body
 parsers, proxy de storage, tRPC em `/api/trpc` e, por fim, Vite em middleware (dev) ou
 estático de `dist/public` (prod). Não há proxy de dev: front e API na mesma origem.
 
@@ -617,7 +617,7 @@ da PARTICIPAÇÃO (nunca o `users.id`), e o nome da conta é resolvido na leitur
 (`vozesParaQuemLe`); reprocessar e juntar reuniões zeram as três colunas das vozes
 (`VOZES_ZERADAS`). A exclusão da reunião e da conta (das duas pontas) levam as participações.
 
-## A sala de vídeo da reunião (V1)
+## A sala de vídeo da reunião (V1 a V3)
 
 `server/sala-de-video.ts` (router `salaDeVideo`), `server/daily.ts` (o único módulo que
 fala com o Daily), `shared/sala-de-video.ts` e as tabelas `meeting_rooms`,
@@ -626,9 +626,10 @@ fala com o Daily), `shared/sala-de-video.ts` e as tabelas `meeting_rooms`,
 (`SALA_INDISPONIVEL`; o estado diz `disponivel: false`). Abre sala só a dona da reunião e só
 Prata ou acima (`papelAbreSala`), uma sala aberta por reunião, privada no Daily, em São
 Paulo, com 2 horas e 8 pessoas. A ficha (o token do Daily, 10 min para entrar) vai à dona, às
-participantes ATIVAS da R1b (com o aceite do aviso de gravação) e aos visitantes sem conta
-pelo link da sala (192 bits, só o sha256 no banco), só com o nome (sem e-mail nem telefone,
-D3); o teto de 8 é conferido ao emitir a ficha, com a linha da sala travada. O que vai ao
+participantes ATIVAS da R1b e aos visitantes sem conta, os dois com o aceite do aviso DA
+SALA, estes pelo link da sala (192 bits, só o sha256 no banco), só com o nome (sem e-mail nem telefone,
+D3); o teto de 8 é conferido ao emitir a ficha, com a linha da sala travada. Quem tem ficha
+compartilha a tela (decisão do Roberto de 26/11). O que vai ao
 Daily: o nome aleatório da sala, o nome da pessoa e o id da PRESENÇA, nunca o `users.id`. O
 orçamento lê `consumo_das_salas`, que não tem pessoa e por isso fica quando a reunião ou a
 conta saem: a sala aberta conta pelo teto (960 minutos-pessoa), a fechada pelo que o webhook
@@ -638,6 +639,26 @@ a presidência recebe um aviso no sino (marca `MEETING_ROOMS_BUDGET_WARNED` sem 
 exclusão e a junção da reunião levam as salas e as presenças (`apagarSalasDaReuniao`); a
 sala ainda aberta passa a contar pelo teto. A suíte nunca chama o Daily: o fetch padrão
 recusa no Vitest, e o serviço troca o cliente por `usarClienteDaSalaNosTestes`.
+
+**A entrada fechada sem o texto da Cris** (V3): o aviso da sala tem versões próprias
+(`shared/aviso-da-sala.ts`); o de gravação fala com quem grava e não vale no lugar. Com a
+lista vazia, participante, visitante e criar link recusam com `SALA_ENTRADA_FECHADA`, e
+`verLinkDeVisitante` responde `valido: false`; a dona entra. Nunca ponha ali uma versão sem
+texto aprovado: ela abre a entrada.
+
+**O link e o tirar** (V3): o segredo do link só vai no corpo, então os dois procedimentos
+públicos são MUTAÇÕES (a consulta iria por GET, com o segredo no endereço). `tirarDaSala` é
+só da dona: grava `removed_at` na presença (nenhuma ficha nova, conferido de novo depois que
+o Daily a emite) e só então pede o `eject` com `ban`; se o Daily falha, a dona recebe o erro
+e repete. Tirar um visitante também desliga o link. A auditoria
+(`MEETING_ROOM_PERSON_REMOVED`) leva o id da presença, nunca o nome.
+
+**Os cabeçalhos da página** (V2 e V3, `_core/cabecalhos-de-seguranca.ts`): só `/sala/{id}` e
+`/visitante-da-sala` (`ehPaginaDaSala`, em `shared/rotas.ts`) aceitam o código do Daily no
+`script-src` (`ORIGENS_DO_CODIGO_DO_DAILY`, em `csp.ts`, sem `unsafe-*`) e a câmera. O resto do site
+segue com `script-src 'self'` e a câmera proibida, e o `frame-src` é `'none'` em todas.
+Trocar a versão do `@daily-co/daily-js` exige conferir as origens: o `csp.test.ts` as
+compara com o pacote instalado.
 
 ## O perfil de voz da dona (H3d)
 
