@@ -2,25 +2,32 @@ import { Link } from "wouter";
 
 // A Política de Privacidade da Marquesa Global Match, em documento próprio.
 //
-// Texto provisório nosso, publicado por decisão do Roberto em 25/11/2026 até a
-// Cris (assessoria jurídica) mandar o definitivo; ela foi consultada no mesmo
-// dia. O motivo da pressa: o Google exige a política publicada para verificar o
-// app (login com Google e Google Agenda).
+// Desde 29/11/2026 a base é o texto da Cris (assessoria jurídica), "Política de
+// Privacidade — Marquesa Global Match", enviado ao Roberto em 26/11/2026: a
+// estrutura, as seções e as frases são dela. Por decisão do Roberto de 29/11:
+// - os campos entre colchetes foram preenchidos com o que ele respondeu à Cris
+//   em 26/11 (regiões dos fornecedores; vigência no dia da publicação); o
+//   Encarregado segue com o canal wrw@wrwglobal.org (Termo Geral, 7.1) até a
+//   Glenda indicar o nome;
+// - três frases foram corrigidas para o que o código faz: a legenda ao vivo é
+//   do navegador (não vai ao Gemini), a Google Agenda não consulta a
+//   disponibilidade e a amostra do perfil de voz sai na hora, não "em até 30
+//   dias";
+// - os detalhes já conferidos da versão provisória (25 e 26/11) entraram nas
+//   seções dela, para a Cris revisar.
+// A lista exata das mudanças sobre o texto dela está na PR que trouxe esta
+// versão.
 //
 // É só a página. NÃO é versão de termo em `document_versions`: publicar uma
 // versão nova de termo pelo scripts/publicar-documento.mjs revoga aceites, e a
 // política não tem aceite próprio (o cadastro só aponta para ela).
 //
-// Cada frase daqui foi conferida no código ou nos docs em 25/11/2026; em
-// 26/11/2026 o áudio, o arquivo do documento e as fotos e os desenhos do resumo
-// deixaram de ser apagados aos 30 dias (decisão do Roberto, com a Política
-// revisada pela Cris) e passaram a ficar até a dona excluir a reunião ou
-// encerrar a conta. Mudou o
-// que o código faz com um dado (prazo, fornecedor, escopo da Google, quem vê o
-// quê)? Mude a frase daqui na mesma PR. Fica em pt-BR fixo, como o resto da
-// LegalPage: o documento jurídico só existe em português (client/CLAUDE.md).
+// Mudou o que o código faz com um dado (prazo, fornecedor, região, escopo da
+// Google, quem vê o quê)? Mude a frase daqui na mesma PR e avise a Cris. Fica
+// em pt-BR fixo, como o resto da LegalPage: o documento jurídico só existe em
+// português (client/CLAUDE.md).
 
-export const VERSAO_DA_POLITICA = "Versão provisória de 26/11/2026, em revisão pela assessoria jurídica.";
+export const VERSAO_DA_POLITICA = "Versão 1.0, vigente a partir de 30/11/2026.";
 
 const LINK = "text-[#c98f70] underline";
 
@@ -49,22 +56,50 @@ function Citacao({ children }: { children: React.ReactNode }) {
   return <blockquote className="border-l-2 border-white/15 pl-4 italic text-white/50">{children}</blockquote>;
 }
 
+function Tabela({ colunas, linhas }: { colunas: string[]; linhas: React.ReactNode[][] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-left text-sm">
+        <thead>
+          <tr>
+            {colunas.map(c => (
+              <th key={c} scope="col" className="border-b border-white/15 py-2 pr-4 font-semibold text-white/80">{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {linhas.map((linha, i) => (
+            <tr key={i}>
+              {linha.map((celula, j) => (
+                <td key={j} className="border-b border-white/10 py-2 pr-4 align-top">{celula}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const EMAIL_DO_ENCARREGADO = "wrw@wrwglobal.org";
+
+function EmailDoEncarregado() {
+  return <a href={`mailto:${EMAIL_DO_ENCARREGADO}`} className={LINK}>{EMAIL_DO_ENCARREGADO}</a>;
+}
+
 const SUMARIO: Array<[string, string]> = [
-  ["quem-somos", "1. Quem trata os seus dados"],
-  ["encarregado", "2. Encarregado de dados e contato"],
-  ["dados", "3. Que dados tratamos e para quê"],
-  ["ia", "4. Inteligência artificial"],
-  ["compartilhamento", "5. Com quem os dados são compartilhados"],
-  ["transferencia", "6. Transferência internacional"],
-  ["administracao", "7. Acesso da administração às gravações"],
-  ["bases-legais", "8. Bases legais"],
-  ["retencao", "9. Por quanto tempo guardamos"],
-  ["seguranca", "10. Segurança"],
-  ["direitos", "11. Seus direitos e como exercê-los"],
-  ["exclusao", "12. Exclusão da conta"],
-  ["cookies", "13. Cookies e armazenamento no navegador"],
-  ["menores", "14. Menores de idade"],
-  ["alteracoes", "15. Alterações desta política"],
+  ["quem-somos", "1. Quem somos e a quem esta Política se aplica"],
+  ["dados", "2. Quais dados tratamos"],
+  ["finalidades", "3. Para que usamos os dados e com qual base legal"],
+  ["compartilhamento", "4. Com quem compartilhamos"],
+  ["ia", "5. Recursos de inteligência artificial"],
+  ["transferencia", "6. Transferência internacional de dados"],
+  ["seguranca", "7. Segurança"],
+  ["retencao", "8. Por quanto tempo guardamos"],
+  ["direitos", "9. Seus direitos"],
+  ["cookies", "10. Cookies e armazenamento no navegador"],
+  ["alteracoes", "11. Alterações desta Política"],
+  ["lei", "12. Lei aplicável e contato"],
 ];
 
 export function PoliticaDePrivacidade() {
@@ -72,14 +107,6 @@ export function PoliticaDePrivacidade() {
     <div lang="pt-BR" className="space-y-4">
       <p className="rounded-lg border border-[#c98f70]/30 bg-[#c98f70]/10 px-4 py-3 text-white/80">
         {VERSAO_DA_POLITICA}
-      </p>
-
-      <p>
-        Esta política explica como a Marquesa Global Match trata os dados pessoais de quem usa a
-        plataforma e das pessoas que aparecem nela. Ela detalha o que a cláusula 7 do{" "}
-        <Link href="/termos"><span className={`${LINK} cursor-pointer`}>Termo Geral de Uso, Proteção de Dados e Intermediação Digital</span></Link>{" "}
-        prevê, e o Termo continua valendo. A sua base de contatos é privada, nada vira público
-        sem a sua escolha e nenhum dado é vendido.
       </p>
 
       <nav aria-label="Sumário">
@@ -90,152 +117,228 @@ export function PoliticaDePrivacidade() {
         </ol>
       </nav>
 
-      <Secao id="quem-somos" titulo="1. Quem trata os seus dados">
+      <Secao id="quem-somos" titulo="1. Quem somos e a quem esta Política se aplica">
         <p>
-          A plataforma Marquesa Global Match é da GK Gestão Administrativa e de Negócios LTDA, CNPJ
-          62.982.808/0001-79, com sede em Brasília/DF. Ela é a controladora dos dados pessoais nos
-          tratamentos em que decide as finalidades e os meios, e pode atuar como operadora quando
-          trata dados em nome de outra pessoa ou empresa (Termo Geral, cláusula 1.1).
+          A Marquesa Global Match é uma plataforma de oportunidades de negócio mantida pela GK
+          Gestão Administrativa e de Negócios Ltda., CNPJ 62.982.808/0001-79, com sede na QNA 42,
+          Setor A Norte, Lote 13, Loja 02, Taguatinga Norte, Brasília/DF, CEP 72.110-420
+          ("Marquesa Global Match", "nós").
         </p>
-      </Secao>
-
-      <Secao id="encarregado" titulo="2. Encarregado de dados e contato">
         <p>
-          O canal do Encarregado pelo tratamento de dados pessoais (DPO) é o e-mail{" "}
-          <a href="mailto:wrw@wrwglobal.org" className={LINK}>wrw@wrwglobal.org</a> (Termo Geral,
-          cláusula 7.1). A identidade do Encarregado será divulgada nesta página (cláusula 7.21).
-          Para questões técnicas, cobranças ou a conta, o suporte é{" "}
+          A GK é a controladora dos dados pessoais tratados na plataforma, nos termos da Lei nº
+          13.709/2018 (Lei Geral de Proteção de Dados – LGPD). Esta Política vale para usuárias e
+          usuários cadastrados, embaixadoras, consultoras, parceiros comerciais, participantes de
+          reuniões e salas de vídeo e empresas cujos dados nos sejam enviados por entidades
+          conveniadas.
+        </p>
+        <p id="encarregado">
+          Encarregado pelo tratamento de dados (DPO): o canal é o e-mail <EmailDoEncarregado />{" "}
+          (Termo Geral, cláusula 7.1), e a identidade do Encarregado será divulgada nesta página
+          (cláusula 7.21). É por esse canal que você exerce seus direitos e tira dúvidas sobre esta
+          Política. Para questões técnicas, cobranças ou a conta, o suporte é{" "}
           <a href="mailto:support@wrwglobal.org" className={LINK}>support@wrwglobal.org</a>.
         </p>
+        <p>
+          Esta Política integra o{" "}
+          <Link href="/termos"><span className={`${LINK} cursor-pointer`}>Termo Geral de Uso, Proteção de Dados e Intermediação Digital</span></Link>.
+          Em caso de conflito sobre tratamento de dados pessoais, prevalece esta Política.
+        </p>
       </Secao>
 
-      <Secao id="dados" titulo="3. Que dados tratamos e para quê">
+      <Secao id="dados" titulo="2. Quais dados tratamos">
+        <p>Tratamos apenas os dados necessários para cada funcionalidade que você usa.</p>
         <Lista>
-          <Item titulo="Cadastro e conta.">
-            Nome, e-mail, senha, a declaração de que você é maior de idade e o registro do aceite
-            do Termo Geral (versão e data). A senha nunca é guardada como texto: guardamos só um
-            resumo criptográfico dela. Para quê: criar a conta, deixar você entrar e provar o que
-            foi aceito.
+          <Item titulo="Cadastro e perfil:">
+            nome, e-mail, telefone, país, empresa, cargo, foto, senha (guardada de forma cifrada:
+            só um resumo criptográfico dela, nunca o texto), as ofertas e necessidades de negócio
+            que você cadastra, a declaração de que você é maior de idade e o registro do aceite do
+            Termo Geral (versão e data). No cruzamento de perfis, o seu nome só aparece para a
+            outra pessoa depois do interesse mútuo; antes disso, uma pessoa da equipe (o
+            distribuidor) pode ler os dois perfis para conferir se o encontro faz sentido, e essa
+            leitura fica registrada.
           </Item>
-          <Item titulo="Perfil.">
-            Informações profissionais, o que você tem e o que você procura, foto e apresentação.
-            Para quê: cruzar o seu perfil com o de outros membros e gerar oportunidades. No
-            cruzamento de perfis, o seu nome só aparece para a outra pessoa depois do interesse
-            mútuo; antes disso, uma pessoa da equipe (o distribuidor) pode ler os dois perfis para
-            conferir se o encontro faz sentido, e essa leitura fica registrada.
+          <Item titulo="Contatos da sua rede privada:">
+            os dados que você insere sobre pessoas que conhece (nome, empresa, cargo, telefone,
+            e-mail, redes sociais, foto, cartão de visita e o que cada uma possui e procura). Todo
+            contato nasce privado e só você o vê. Se você marcar um contato como "Autorizadas
+            (Ouro)", as contas Ouro (que incluem a administração e a presidência da plataforma)
+            podem ler, desse contato, o nome, cargo, empresa, localização, etiquetas e o que ele
+            possui e procura (nunca telefone, e-mail, redes sociais, foto, cartão nem as suas
+            anotações), e cada leitura fica registrada. Quando o termo de acesso Ouro estiver
+            publicado na plataforma, essa leitura passa a depender também da sua autorização a
+            ele. Você é responsável por ter fundamento para inserir dados de terceiros (Termo
+            Geral, cláusula 7.5).
           </Item>
-          <Item titulo="Contatos da sua rede privada.">
-            Os dados que você insere sobre pessoas que conhece: nome, empresa, cargo, telefone,
-            e-mail, redes sociais, foto, cartão de visita e o que cada uma possui e procura. Para
-            quê: organizar a sua rede e encontrar oportunidades entre os contatos. Todo contato
-            nasce privado e só você o vê. Se você marcar um contato como "Autorizadas (Ouro)", as
-            contas Ouro (que incluem a administração e a presidência da plataforma) podem ler, desse
-            contato, o nome, cargo, empresa, localização, etiquetas e o que ele possui e procura (nunca
-            telefone, e-mail, redes sociais, foto, cartão nem as suas anotações), e cada leitura
-            fica registrada. Quando o
-            termo de acesso Ouro estiver publicado na plataforma, essa leitura passa a depender
-            também da sua autorização a ele. No nível público vão só as oportunidades, sem nome, telefone,
-            e-mail ou qualquer dado pessoal do contato. Você é responsável por ter fundamento para
-            inserir dados de terceiros (Termo Geral, cláusula 7.5).
+          <Item titulo="Login com Google:">
+            se você entrar com a sua conta Google, a Marquesa Global Match recebe apenas o seu
+            e-mail e um identificador da conta Google (escopos <code>openid</code> e{" "}
+            <code>email</code>), usados somente para o login. Não recebemos a sua senha e não temos
+            acesso a outros dados da sua conta Google. Você pode desligar essa opção no seu Perfil.
           </Item>
-          <Item titulo="Reuniões gravadas.">
-            O áudio que você grava ou importa, a transcrição, o resumo e o que foi extraído deles
-            ficam na sua conta até você excluir a reunião ou encerrar a conta; nada disso é apagado
-            sozinho com o tempo. Também pode virar reunião um documento (PDF ou fotos de um texto:
-            o arquivo e o texto lido ficam até a exclusão) ou um vídeo público do
-            YouTube (guardamos o link, a transcrição e o resumo, nunca o vídeo). As fotos e os
-            desenhos que você anexa ao resumo ficam até você tirá-los ou excluir a reunião. Para quê: transcrever, resumir e
-            ligar o que foi dito à sua rede. A reunião é sua e nasce visível só para você. Ela
-            passa a ser lida também por quem você escolhe: quem abre o link de compartilhamento,
-            se você o ligar; quem recebe o resumo por e-mail que você envia; os participantes que
-            você convida para a reunião; e os membros da equipe da pasta onde a reunião está.
-            Participantes e membros leem a reunião pronta (transcrição, resumo e áudio) e não
-            podem mudá-la; tirar a reunião da pasta, remover a pessoa ou mandar a reunião para a
-            lixeira corta esse acesso.
+          <Item titulo="Google Agenda:">
+            se você conectar a sua agenda, a plataforma cria, altera e exclui, na sua agenda
+            principal, apenas os eventos das reuniões e dos lembretes que você marca aqui, com os
+            convidados que você escolhe. Não lemos, alteramos nem apagamos outros eventos. A
+            permissão que o Google mostra na tela de autorização (<code>calendar.events</code>) é
+            mais larga do que esse uso. A conexão também pede o identificador e o e-mail da conta
+            Google (escopos <code>openid</code> e <code>email</code>), para você saber qual conta
+            ligou. A autorização fica guardada cifrada e é revogada quando você desconecta ou
+            exclui a conta.
           </Item>
-          <Item titulo="Cópia do áudio no seu aparelho.">
-            Enquanto uma gravação está sendo enviada, cada parte do áudio fica guardada no
+          <Item titulo="Reuniões:">
+            quando você grava uma reunião, tratamos o áudio, a transcrição e o resumo gerados pela
+            IA (ver seção 5). Também pode virar reunião um documento (PDF ou fotos de um texto) ou
+            um vídeo público do YouTube (guardamos o link, a transcrição e o resumo, nunca o
+            vídeo). A reunião é sua e nasce visível só para você. Ela passa a ser lida também por
+            quem você escolhe: quem abre o link de compartilhamento, se você o ligar; quem recebe o
+            resumo por e-mail que você envia; os participantes que você convida para a reunião; e
+            os membros da equipe da pasta onde a reunião está. Participantes e membros leem a
+            reunião pronta e não podem mudá-la; tirar a reunião da pasta, remover a pessoa ou
+            mandar a reunião para a lixeira corta esse acesso.
+          </Item>
+          <Item titulo="Cópia do áudio no seu aparelho:">
+            enquanto uma gravação está sendo enviada, cada parte do áudio fica guardada no
             navegador do seu aparelho, para não se perder se a internet cair, e sai de lá quando o
             servidor confirma que a recebeu. Sair da conta ou excluí-la apaga essas cópias. O
             arquivo de áudio que você baixa fica no seu aparelho e não é apagado quando você exclui
             a reunião ou a conta.
           </Item>
-          <Item titulo="Mensagens, sala de negociação e oportunidades.">
-            As mensagens que você troca com outros membros, as oportunidades e os documentos que
-            você cadastra nelas, os grupos estratégicos e, na sala de negociação, as mensagens, os
-            documentos e o aceite do acordo de confidencialidade. Para quê: aproximar as partes e
-            registrar a negociação. Na sala de negociação, as outras partes da sala veem o que você
-            envia nela.
+          <Item titulo="Perfil de voz:">
+            amostra da sua voz, gravada por você com consentimento específico, para que a IA
+            reconheça quem fala nas suas reuniões. A voz usada para identificar uma pessoa é dado
+            pessoal sensível (dado biométrico) e recebe as proteções da seção 5.
           </Item>
-          <Item titulo="Perfil de voz (opcional).">
-            Uma amostra curta da sua voz, usada só para identificar você nas transcrições e nos
-            resumos das suas reuniões. É um dado biométrico (dado pessoal sensível, art. 11 da
-            LGPD) e só existe com um consentimento próprio, separado do aceite dos Termos, que
-            fica registrado com data, hora e versão do texto. A cada parte de reunião transcrita
-            (cerca de 10 minutos), a amostra vai junto ao Google Gemini, que pode processá-la fora
-            do Brasil. Ninguém além de você ouve a amostra, nem a administração. Desligar o perfil,
-            a qualquer momento, apaga a amostra de forma definitiva.
+          <Item titulo="Sala de vídeo:">
+            nome de exibição, horários de entrada e saída e, quando a organizadora gravar, o áudio
+            da sala. A sala não grava imagem.
           </Item>
-          <Item titulo="Login com Google.">
-            Se você entra com a sua conta Google, recebemos só o identificador dessa conta e o seu
-            e-mail verificado (escopos <code>openid</code> e <code>email</code>). Não recebemos a sua
-            senha do Google, a sua foto nem os seus contatos.
+          <Item titulo="Dados recebidos de entidades conveniadas:">
+            federações e associações conveniadas nos enviam o cadastro de suas empresas
+            associadas: nome, CNPJ, telefone, e-mail, atividade (CNAE) e o que cada empresa oferece
+            e procura. Detalhes na seção 4.
           </Item>
-          <Item titulo="Google Agenda (opcional).">
-            Se você conecta a Google Agenda, a plataforma cria, altera e exclui, na sua agenda
-            principal, os eventos das reuniões e dos lembretes que você marca aqui, com os
-            convidados que você escolhe. A conexão também pede o identificador e o e-mail da conta
-            Google (escopos <code>openid</code> e <code>email</code>), para você saber qual conta
-            ligou. A permissão que o Google mostra na tela de autorização
-            (<code>calendar.events</code>) é mais larga do que o uso: a plataforma não lê os outros
-            eventos da sua agenda. A autorização fica guardada cifrada e é revogada quando você
-            desconecta ou exclui a conta.
+          <Item titulo="Documentos e arquivos:">
+            fotos, documentos e gravações que você envia, inclusive nas oportunidades, na sala de
+            negociação (com o aceite do acordo de confidencialidade) e na verificação de
+            identidade, cujo documento é lido pela IA para comparar os dados com o que você
+            declarou.
           </Item>
-          <Item titulo="Face ID e digital.">
-            O reconhecimento do rosto ou da digital é feito pelo seu aparelho. A plataforma recebe
+          <Item titulo="Mensagens:">
+            as mensagens que você troca com outros membros e na sala de negociação, que as outras
+            partes da sala veem.
+          </Item>
+          <Item titulo="Face ID e digital:">
+            o reconhecimento do rosto ou da digital é feito pelo seu aparelho. A plataforma recebe
             só uma chave pública e o identificador da chave de acesso, nunca a imagem do rosto, a
             digital ou qualquer outro dado biométrico.
           </Item>
-          <Item titulo="Verificação de identidade (SIVC).">
-            Os documentos que você envia para verificar a identidade e os dados que você declara.
-            O documento é lido pela IA (Google Gemini) para extrair os dados e compará-los com o
-            que você declarou; o resultado define o seu nível de verificação.
-          </Item>
-          <Item titulo="Base das associações.">
-            Dados de empresas associadas recebidos de entidades conveniadas (federações,
-            associações e sindicatos), enquanto o convênio está vigente. O CNPJ, o telefone e o
-            e-mail ficam guardados cifrados. Quem encontra um associado na rede vê só "membro da
-            entidade" e pede o contato; o telefone e o e-mail só são revelados a quem pediu depois
-            que a empresa autoriza, por meio da entidade, e cada revelação fica registrada. A
-            pessoa associada só ganha uma conta se ativar o cadastro por um link próprio, e a conta
-            nasce só com o que ela confirmar.
-          </Item>
-          <Item titulo="Dados técnicos e de segurança.">
-            Endereço IP, navegador, sessões abertas e o registro de ações sensíveis. Para quê:
-            manter a conta segura, detectar abuso e responder a quem pergunta quem acessou os seus
-            dados.
-          </Item>
-          <Item titulo="E-mails.">
-            Enviamos e-mail para recuperar a senha, avisar de mudanças de segurança e, quando você
-            pede, enviar o resumo de uma reunião às pessoas que você escolher.
+          <Item titulo="Dados técnicos:">
+            endereço IP, data e hora de acesso, dispositivo e navegador, e registros de acesso, que
+            guardamos por no mínimo 6 meses por exigência do Marco Civil da Internet (Lei nº
+            12.965/2014, art. 15).
           </Item>
         </Lista>
+        <p id="menores">
+          A plataforma não se destina a menores de 18 anos (Termo Geral, cláusula 3.4), e o
+          cadastro pede essa declaração.
+        </p>
       </Secao>
 
-      <Secao id="ia" titulo="4. Inteligência artificial">
+      <Secao id="finalidades" titulo="3. Para que usamos os dados e com qual base legal">
+        <p>Cada tratamento tem uma finalidade e uma base legal da LGPD. Não vendemos dados pessoais.</p>
+        <Tabela
+          colunas={["Finalidade", "Base legal (LGPD)"]}
+          linhas={[
+            ["Criar e manter sua conta, inclusive login com Google", "Execução de contrato (art. 7º, V)"],
+            ["Cruzar ofertas e necessidades e sugerir oportunidades de negócio (matching por IA)", "Execução de contrato (art. 7º, V)"],
+            ["Gravar, transcrever e resumir reuniões e salas de vídeo a pedido da organizadora", "Execução de contrato (art. 7º, V) e legítimo interesse quanto aos demais participantes, que são avisados antes (art. 7º, IX)"],
+            ["Perfil de voz", "Consentimento específico e destacado (art. 11, I)"],
+            ["Integrar a Google Agenda", "Execução de contrato, a seu pedido (art. 7º, V)"],
+            ["Receber e usar a base de associados de entidades conveniadas", "Legítimo interesse, com aviso prévio e direito de recusa (art. 7º, IX, e art. 10)"],
+            ["Calcular e cobrar comissões sobre negócios concluídos", "Execução de contrato (art. 7º, V)"],
+            ["Enviar e-mails da plataforma (confirmações, avisos, convites)", "Execução de contrato (art. 7º, V)"],
+            ["Guardar registros de acesso e cumprir obrigações legais e fiscais", "Obrigação legal (art. 7º, II)"],
+            ["Segurança, prevenção a fraude e defesa em processos", "Legítimo interesse e exercício regular de direitos (art. 7º, VI e IX)"],
+          ]}
+        />
+        <p>O consentimento pode ser retirado a qualquer momento, sem afetar o que foi feito antes.</p>
+      </Secao>
+
+      <Secao id="compartilhamento" titulo="4. Com quem compartilhamos">
         <p>
-          A IA da plataforma é o Google Gemini, usado pela API no plano pago, que, pelos termos
-          da Google, não usa os dados enviados para treinar os modelos dela. Ele transcreve o áudio, lê
-          documentos, vídeos do YouTube e documentos de identidade, escreve resumos, responde às
-          suas perguntas sobre uma reunião, traduz e ajuda a completar os dados dos contatos. O
-          Gemini pode processar os dados fora do Brasil.
+          <strong className="text-white/80">Com outros usuários.</strong> As oportunidades aparecem
+          para os demais usuários sem seus dados de contato. Seu contato só é revelado à outra
+          parte quando você autoriza, por meio da embaixadora, consultora ou entidade responsável
+          pela conexão.
         </p>
         <p>
-          <strong className="text-white/80">Nada que a IA extrai entra sozinho.</strong> O que ela
-          sugere (uma pessoa, uma empresa, algo que um contato possui ou procura) chega como
-          sugestão, com a origem, e só entra no seu perfil ou na sua rede quando você confirma.
+          <strong className="text-white/80">Dados recebidos de entidades conveniadas.</strong>{" "}
+          Federações e associações conveniadas podem nos enviar o cadastro de suas empresas
+          associadas, depois de avisá-las e dar a elas a chance de recusar. Nesses casos:
         </p>
-        <p>Os avisos que a plataforma mostra antes de usar a IA com áudio dizem o seguinte:</p>
+        <Lista>
+          <li>o CNPJ, o telefone e o e-mail ficam cifrados e só a própria entidade os vê, um
+            registro por vez, com registro de quem consultou e quando; o telefone e o e-mail só
+            chegam a quem pediu o contato depois que a empresa autoriza, por meio da entidade, e
+            essa revelação também fica registrada;</li>
+          <li>os demais membros veem apenas "membro da associação [X]", a atividade e as ofertas e
+            necessidades, e pedem o contato por intermédio da entidade;</li>
+          <li>a empresa pode ativar a própria conta por um link enviado a ela, passando a ser
+            usuária nos termos desta Política;</li>
+          <li>a empresa pode, a qualquer tempo, pedir à entidade ou a nós a exclusão do seu
+            cadastro.</li>
+        </Lista>
+        <p>
+          O papel de cada parte (quem decide o que é feito com os dados) e as obrigações de
+          segurança constam do convênio firmado com cada entidade.
+        </p>
+        <p>
+          <strong className="text-white/80">Com fornecedores (operadores).</strong> Usamos os
+          fornecedores abaixo, que tratam dados apenas para prestar o serviço contratado, sob
+          obrigações de segurança e confidencialidade.
+        </p>
+        <Tabela
+          colunas={["Fornecedor", "O que faz", "Onde os dados podem ser tratados"]}
+          linhas={[
+            ["Render", "Hospeda o aplicativo (servidores)", "Estados Unidos"],
+            ["Aiven", "Banco de dados", "Estados Unidos"],
+            ["Backblaze B2", "Armazena arquivos: gravações, fotos e documentos", "Estados Unidos"],
+            ["Resend", "Envia os e-mails da plataforma", "Brasil (São Paulo)"],
+            ["Google (Gemini)", "IA: transcrição, leitura de documentos, resumo e reconhecimento do perfil de voz, em plano pago no qual o Google não usa os dados para treinar seus modelos", "Pode ser fora do Brasil"],
+            ["Google (Agenda e login)", "Cria os eventos que você marca e permite entrar com a conta Google", "Pode ser fora do Brasil"],
+            ["Daily", "Sala de vídeo, quando esse recurso estiver disponível", "Brasil (São Paulo)"],
+          ]}
+        />
+        <p>
+          As fontes de letra da página também são carregadas dos servidores do Google, que recebem
+          o endereço IP do seu navegador.
+        </p>
+        <p>
+          <strong className="text-white/80">Com autoridades.</strong> Quando houver ordem judicial,
+          requisição de autoridade competente ou obrigação legal.
+        </p>
+        <p>
+          <strong className="text-white/80">Uso de dados do Google.</strong> O uso e a
+          transferência de informações recebidas das APIs do Google seguem a Política de Dados do
+          Usuário dos Serviços de API do Google (Google API Services User Data Policy), inclusive os
+          requisitos de Uso Limitado (Limited Use). Não usamos dados da sua conta Google para
+          publicidade nem para treinar modelos de IA.
+        </p>
+      </Secao>
+
+      <Secao id="ia" titulo="5. Recursos de inteligência artificial">
+        <p>
+          A IA da plataforma é o Google Gemini, contratado em plano pago no qual, conforme os termos
+          do Google, os dados enviados não são usados para treinar os modelos do Google. Os dados
+          podem ser processados fora do Brasil (seção 6).
+        </p>
+        <p>
+          <strong className="text-white/80">Gravações de reuniões e salas de vídeo.</strong> Só a
+          organizadora pode gravar, e todos os participantes são avisados antes. Na sala de vídeo
+          grava-se apenas o áudio. O áudio é enviado ao Gemini para gerar a transcrição e o resumo,
+          inclusive em áudio. A gravação fica na conta da organizadora. O aviso que a plataforma
+          mostra antes de gravar diz:
+        </p>
         <Citacao>
           Somente grave com o consentimento de todas as pessoas. O áudio é transcrito pela IA do
           Google (Gemini), que pode processá-lo fora do Brasil e separar as falas por pessoa. O
@@ -246,151 +349,130 @@ export function PoliticaDePrivacidade() {
           de cada consulta.
         </Citacao>
         <p>
-          Além do link de compartilhamento, também leem a reunião pronta os participantes que
-          você convida e os membros da equipe da pasta (seção 3).
+          <strong className="text-white/80">Legenda ao vivo.</strong> A legenda ao vivo não passa
+          pelo Gemini: ela usa o reconhecimento de voz do próprio navegador. No Google Chrome, o
+          áudio pode ser enviado aos servidores do Google para ser convertido em texto. A legenda
+          não é guardada pela Marquesa Global Match e desaparece ao fim da reunião.
         </p>
-        <Citacao>
-          Para gerar o áudio, o texto do resumo vai ao Gemini, da Google, que o lê com uma voz
-          sintética. O áudio fica guardado na sua conta até a reunião ser excluída, e o mesmo resumo
-          não é gerado de novo.
-        </Citacao>
-        <Citacao>
-          A legenda ao vivo usa o reconhecimento de voz do navegador. No Google Chrome, o áudio pode
-          ser enviado aos servidores do Google para ser convertido em texto. A legenda não é
-          guardada pela Marquesa Global Match e desaparece ao fim da reunião.
-        </Citacao>
-      </Secao>
-
-      <Secao id="compartilhamento" titulo="5. Com quem os dados são compartilhados">
-        <p>
-          Não vendemos dados pessoais. Para a plataforma funcionar, usamos estes fornecedores, que
-          tratam os dados em nosso nome (operadores):
+        <p id="administracao">
+          <strong className="text-white/80">Acesso da administração.</strong> A administração da
+          Marquesa Global Match (administradoras e presidência, nunca uma conta Ouro sem cargo) só
+          acessa gravações por motivo justificado (por exemplo, suporte pedido pela organizadora,
+          apuração de denúncia, segurança, obrigação legal ou ordem de autoridade), registrado antes
+          do acesso. A organizadora é informada da data de cada consulta, no detalhe da reunião. A
+          administração nunca vê, por esse caminho, a rede particular de contatos nem a amostra do
+          perfil de voz. A reunião gravada antes de o aviso de gravação anunciar essa consulta fica
+          fechada à administração.
         </p>
+        <p><strong className="text-white/80">Perfil de voz.</strong> É opcional e depende do seu consentimento específico. Funciona assim:</p>
         <Lista>
-          <Item titulo="Render:">hospedagem da aplicação.</Item>
-          <Item titulo="Aiven:">banco de dados.</Item>
-          <Item titulo="Backblaze B2:">armazenamento de arquivos (áudios, documentos, fotos).</Item>
-          <Item titulo="Resend:">envio de e-mails.</Item>
-          <Item titulo="Google:">IA (Gemini), login com Google e Google Agenda. As fontes de letra
-            da página também são carregadas dos servidores do Google, que recebem o endereço IP do
-            seu navegador.</Item>
-          <Item titulo="Daily:">sala de vídeo dentro da plataforma, quando esse recurso entrar no
-            ar. Hoje ele ainda não existe.</Item>
+          <li>você grava uma amostra curta da sua voz;</li>
+          <li>para reconhecer você, a amostra é enviada ao Gemini junto com cada trecho das suas
+            reuniões (numa reunião de 1 hora, cerca de 6 vezes), e pode ser processada fora do
+            Brasil;</li>
+          <li>a amostra é usada apenas para reconhecer você nas suas reuniões, nunca para outra
+            finalidade, e ninguém além de você a ouve, nem a administração;</li>
+          <li>você pode apagar a amostra e retirar o consentimento a qualquer momento no seu
+            Perfil; a partir daí ela deixa de ser enviada e é apagada dos nossos sistemas na hora,
+            de forma definitiva.</li>
         </Lista>
         <p>
-          Dentro da plataforma, outros membros só veem o que está descrito na seção 3. Também
-          podemos fornecer dados a autoridades quando a lei ou uma ordem judicial exigir.
+          <strong className="text-white/80">Matching e sugestões.</strong> A IA sugere oportunidades
+          a partir das ofertas e necessidades cadastradas. As sugestões não obrigam ninguém, e a
+          decisão de fazer negócio é sempre das pessoas envolvidas. Nada que a IA extrai de uma
+          reunião ou de um documento entra sozinho: chega como sugestão, com a origem, e só entra no
+          seu perfil ou na sua rede quando você confirma. Você pode pedir a revisão de qualquer
+          decisão tomada unicamente de forma automatizada que afete seus interesses (art. 20 da
+          LGPD).
+        </p>
+        <p>
+          <strong className="text-white/80">Limites.</strong> Transcrições, resumos e reconhecimento
+          de voz podem conter erros. Confira o conteúdo antes de usá-lo para fins importantes.
         </p>
       </Secao>
 
-      <Secao id="transferencia" titulo="6. Transferência internacional">
+      <Secao id="transferencia" titulo="6. Transferência internacional de dados">
         <p>
-          Alguns desses fornecedores podem tratar os dados em servidores fora do Brasil, e por isso
-          pode haver transferência internacional de dados pessoais. Ela é feita nas hipóteses do
-          art. 33 da LGPD, como as garantias contratuais oferecidas pelos fornecedores e a
-          necessidade de executar o contrato com você.
+          Alguns fornecedores da seção 4, entre eles o Google, podem tratar dados fora do Brasil.
+          Essas transferências seguem o art. 33 da LGPD e a regulamentação da ANPD sobre
+          transferência internacional, com base em cláusulas contratuais que garantem proteção
+          equivalente à da lei brasileira.
+        </p>
+        <p>
+          No caso do perfil de voz, você é informada de forma destacada, antes de consentir, de que
+          a amostra pode ser processada fora do Brasil, e esse consentimento específico também
+          fundamenta a transferência (art. 33, VIII).
         </p>
       </Secao>
 
-      <Secao id="administracao" titulo="7. Acesso da administração às gravações">
+      <Secao id="seguranca" titulo="7. Segurança">
         <p>
-          A administração da plataforma (administradoras e presidência,
-          nunca uma conta Ouro sem cargo) só consulta uma reunião gravada por motivo justificado:
-          apuração de denúncia, segurança, suporte pedido pelo próprio usuário, obrigação legal ou
-          ordem judicial. O motivo é registrado antes de qualquer leitura, e você vê, no detalhe da
-          reunião, a data de cada consulta. A administração nunca vê a sua rede particular de
-          contatos por esse caminho, nem a amostra do seu perfil de voz. A reunião gravada antes
-          de o aviso de gravação anunciar essa consulta fica fechada à administração.
+          Usamos conexão cifrada, senhas guardadas de forma cifrada, cifragem (AES-256-GCM) dos
+          dados de contato recebidos de entidades conveniadas, dos dados sensíveis do cofre e da
+          autorização da Google Agenda, controle de acesso por perfil e registro de quem acessa
+          gravações e dados cifrados. Os arquivos só são entregues a quem está logado e é dono
+          deles. Em caso de incidente de segurança que possa causar risco ou dano relevante,
+          comunicaremos você e a ANPD (art. 48 da LGPD).
         </p>
       </Secao>
 
-      <Secao id="bases-legais" titulo="8. Bases legais">
-        <p>
-          Tratamos dados para executar o contrato com você (art. 7º, V, da LGPD; Termo Geral, cláusula 7.7), com o seu
-          consentimento quando ele é pedido (como na gravação de reuniões, no perfil de voz e na
-          Google Agenda; para o perfil de voz, art. 11, I), para cumprir obrigações legais (art.
-          7º, II) e, na segurança da conta e na prevenção de fraudes, pelo legítimo interesse (art.
-          7º, IX). O consentimento pode ser retirado a qualquer momento, sem afetar o que foi feito
-          antes.
-        </p>
-      </Secao>
-
-      <Secao id="retencao" titulo="9. Por quanto tempo guardamos">
-        <Lista>
-          <li>Áudio das reuniões: até você excluir a reunião ou encerrar a conta.</li>
-          <li>Documentos de reunião (o arquivo e o texto lido): até você excluir a reunião ou encerrar a conta.</li>
-          <li>Fotos e desenhos do resumo: até você os tirar, excluir a reunião ou encerrar a conta.</li>
-          <li>Transcrição, resumo, áudio do resumo e o que foi extraído da reunião: até você excluir a reunião.</li>
-          <li>Reunião na lixeira: 30 dias; depois é apagada de vez.</li>
-          <li>Perfil de voz: até você desligá-lo ou excluir a conta.</li>
-          <li>Perfil, contatos e demais dados da conta: até você os excluir ou excluir a conta.</li>
-          <li>Sessão de acesso: até 90 dias desde o último uso, ou até você sair.</li>
-          <li>Registros de consentimento e de auditoria: enquanto a conta existir. Depois da
-            exclusão ficam só os registros listados na seção 12.</li>
-        </Lista>
-      </Secao>
-
-      <Secao id="seguranca" titulo="10. Segurança">
-        <p>
-          A conexão é cifrada. Os dados sensíveis do cofre, os dados das associações e a
-          autorização da Google Agenda ficam guardados com cifra (AES-256-GCM). Os arquivos só são
-          entregues a quem está logado e é dono deles. As ações sensíveis ficam em registro de
-          auditoria que não se altera: a leitura dos contatos Ouro, a consulta da administração às
-          reuniões, a revelação de identidade no match e as mudanças de segurança da conta.
-          Nenhum sistema é totalmente invulnerável; se houver incidente de segurança que possa
-          causar risco ou dano relevante, comunicaremos as pessoas afetadas e a ANPD, como manda a
-          LGPD (art. 48).
-        </p>
-      </Secao>
-
-      <Secao id="direitos" titulo="11. Seus direitos e como exercê-los">
-        <p>Pelo art. 18 da LGPD, você pode pedir:</p>
-        <Lista>
-          <li>a confirmação de que tratamos os seus dados e o acesso a eles;</li>
-          <li>a correção de dados incompletos, inexatos ou desatualizados;</li>
-          <li>a anonimização, o bloqueio ou a eliminação de dados desnecessários, excessivos ou tratados em desconformidade com a lei;</li>
-          <li>a portabilidade dos dados a outro fornecedor;</li>
-          <li>a eliminação dos dados tratados com o seu consentimento;</li>
-          <li>a informação sobre com quem compartilhamos os seus dados;</li>
-          <li>a informação sobre a possibilidade de não dar o consentimento e o que acontece se não der;</li>
-          <li>a revogação do consentimento.</li>
-        </Lista>
-        <p>
-          Muita coisa você faz na própria plataforma: editar o perfil, excluir contatos e
-          reuniões, desligar o link de uma reunião, desligar o perfil de voz, desconectar a Google
-          Agenda e excluir a conta. Para o resto, escreva ao Encarregado em{" "}
-          <a href="mailto:wrw@wrwglobal.org" className={LINK}>wrw@wrwglobal.org</a>. Você também pode
-          reclamar à Autoridade Nacional de Proteção de Dados (ANPD).
-        </p>
-      </Secao>
-
-      <Secao id="exclusao" titulo="12. Exclusão da conta">
-        <p>
-          Você exclui a conta pela página do seu perfil. A exclusão apaga a conta e os dados
-          ligados a ela: perfil, contatos, reuniões com os áudios e as transcrições, perfil de
-          voz, mensagens, oportunidades, salas de negociação, verificação de identidade, os
-          aceites dos termos e o restante do registro de auditoria e de segurança. Ela também
-          revoga a conexão com a Google Agenda. Ficam só:
-        </p>
-        <Lista>
-          <li>o registro dos consentimentos e das revogações do perfil de voz (data, hora,
-            versão e texto, sem a voz);</li>
-          <li>quatro tipos de registro de auditoria: a leitura dos contatos Ouro, a tentativa de
-            usar uma sessão já encerrada e a lista e a consulta de reuniões pela administração;</li>
-          <li>as referências à sua conta em registros de outras pessoas (por exemplo, quem
-            aprovou a oportunidade de outro membro), só com um número interno, sem nome nem e-mail.</li>
-        </Lista>
-        <p>
-          Duas exceções técnicas: o arquivo da foto de perfil e os arquivos dos documentos de
+      <Secao id="retencao" titulo="8. Por quanto tempo guardamos">
+        <Tabela
+          colunas={["Dado", "Prazo"]}
+          linhas={[
+            ["Conta e perfil", "Enquanto a conta existir; excluídos em até 30 dias após o encerramento"],
+            ["Gravações, transcrições e resumos", "Até a organizadora apagar ou encerrar a conta"],
+            ["Documentos de reunião e fotos e desenhos do resumo", "Até a organizadora os tirar, excluir a reunião ou encerrar a conta"],
+            ["Reunião na lixeira", "30 dias; depois é apagada de vez"],
+            ["Perfil de voz", "Até você apagar ou retirar o consentimento; a amostra é apagada na hora"],
+            ["Base de entidade conveniada", "Durante o convênio, ou até a empresa pedir exclusão"],
+            ["Registros de acesso", "Mínimo de 6 meses (Marco Civil da Internet)"],
+            ["Sessão de acesso", "Até 90 dias desde o último uso, ou até você sair"],
+            ["Dados de comissões e fiscais", "Pelo prazo exigido pela legislação fiscal e para defesa em processos"],
+          ]}
+        />
+        <p id="exclusao">
+          <strong className="text-white/80">Exclusão da conta.</strong> Você pede a exclusão pela
+          página do seu perfil. Ela apaga a conta e os dados ligados a ela: perfil, contatos,
+          reuniões com os áudios e as transcrições, perfil de voz, mensagens, oportunidades, salas
+          de negociação, verificação de identidade e os aceites dos termos, e revoga a conexão com a
+          Google Agenda. Ficam só: os registros de acesso pelo prazo do Marco Civil; o registro dos
+          consentimentos e das revogações do perfil de voz (data, hora, versão e texto, sem a voz);
+          quatro tipos de registro de auditoria (a leitura dos contatos Ouro, a tentativa de usar
+          uma sessão já encerrada e a lista e a consulta de reuniões pela administração); e as
+          referências à sua conta em registros de outras pessoas (por exemplo, quem aprovou a
+          oportunidade de outro membro), só com um número interno, sem nome nem e-mail. Duas
+          exceções técnicas: o arquivo da foto de perfil e os arquivos dos documentos de
           oportunidade saem do banco de dados, mas o arquivo em si fica no armazenamento, sem
           ligação com a conta; e, se o armazenamento recusar apagar um áudio na hora, o apagamento
-          é tentado de novo automaticamente até sair. Os arquivos que você baixou e os resumos
-          que enviou a outras pessoas ficam com quem os recebeu.
+          é tentado de novo automaticamente até sair. Os arquivos que você baixou e os resumos que
+          enviou a outras pessoas ficam com quem os recebeu.
         </p>
       </Secao>
 
-      <Secao id="cookies" titulo="13. Cookies e armazenamento no navegador">
-        <p>A plataforma não usa cookies de publicidade nem de análise de audiência. Usa só:</p>
+      <Secao id="direitos" titulo="9. Seus direitos">
+        <p>
+          Você pode, a qualquer momento e sem custo (art. 18 da LGPD): confirmar se tratamos seus
+          dados e acessá-los; corrigir dados incompletos ou desatualizados; pedir anonimização,
+          bloqueio ou exclusão de dados desnecessários; pedir a portabilidade; saber com quem
+          compartilhamos; retirar consentimentos; e se opor a tratamento baseado em legítimo
+          interesse.
+        </p>
+        <p>
+          Muita coisa você faz na própria plataforma: editar o perfil, excluir contatos e reuniões,
+          desligar o link de uma reunião, desligar o perfil de voz, desconectar a Google Agenda e
+          excluir a conta. Para o resto, basta escrever para o Encarregado em <EmailDoEncarregado />.
+          Respondemos em até 15 dias. Você também pode reclamar à Autoridade Nacional de Proteção de
+          Dados (ANPD).
+        </p>
+      </Secao>
+
+      <Secao id="cookies" titulo="10. Cookies e armazenamento no navegador">
+        <p>
+          Usamos apenas cookies e armazenamento local necessários para manter você conectada e para
+          a segurança da plataforma. Não usamos cookies de publicidade nem de análise de audiência.
+          Os cookies são:
+        </p>
         <Lista>
           <li>o cookie de sessão, que mantém você conectada (inacessível a scripts da página);</li>
           <li>o cookie de quem acertou a senha de um link de reunião compartilhado;</li>
@@ -398,24 +480,24 @@ export function PoliticaDePrivacidade() {
         </Lista>
         <p>
           O navegador também guarda, só no seu aparelho: preferências da tela (como o idioma), o
-          histórico das suas buscas de reuniões, o rascunho do cadastro, a cópia das partes de
-          uma gravação até o envio (seção 3) e o registro das gravações a encerrar. Sair da conta
-          apaga a cópia das gravações.
+          histórico das suas buscas de reuniões, o rascunho do cadastro, a cópia das partes de uma
+          gravação até o envio (seção 2) e o registro das gravações a encerrar. Sair da conta apaga
+          a cópia das gravações.
         </p>
       </Secao>
 
-      <Secao id="menores" titulo="14. Menores de idade">
+      <Secao id="alteracoes" titulo="11. Alterações desta Política">
         <p>
-          A plataforma é só para maiores de 18 anos (Termo Geral, cláusula 3.4), e o cadastro pede
-          essa declaração.
+          Podemos atualizar esta Política. Mudanças relevantes serão avisadas no aplicativo ou por
+          e-mail antes de valer. Quando a mudança exigir novo consentimento, ele será pedido. A
+          versão e a data ficam no topo desta página.
         </p>
       </Secao>
 
-      <Secao id="alteracoes" titulo="15. Alterações desta política">
+      <Secao id="lei" titulo="12. Lei aplicável e contato">
         <p>
-          Esta é uma versão provisória e vai ser substituída pela versão revisada pela assessoria
-          jurídica. Sempre que a política mudar, a nova versão e a data ficam no topo desta página,
-          e mudanças relevantes serão avisadas na plataforma ou por e-mail.
+          Aplica-se a lei brasileira. Dúvidas: Encarregado, <EmailDoEncarregado />. GK Gestão
+          Administrativa e de Negócios Ltda., CNPJ 62.982.808/0001-79.
         </p>
       </Secao>
     </div>
