@@ -942,6 +942,23 @@ gravado não se renomeia" no CLAUDE.md da raiz).
 
 ---
 
+## 30/11/2026 — os registros de acesso da conta excluída ficam 6 meses
+
+Quem: Roberto, em 29/11, ao pôr no site a Política de Privacidade da Cris (PR #287). A
+Política dela diz que os registros de acesso ficam "no mínimo 6 meses" (Marco Civil da
+Internet, Lei 12.965/2014, art. 15), e a exclusão da conta apagava `sessions` e
+`audit_logs` na hora. Entre mudar o texto e mudar o código, ele escolheu o código.
+
+O quê: antes do plano de exclusão, `excluirConta` copia as sessões e as linhas de
+auditoria com IP dos últimos 6 meses para `registros_de_acesso_guardados`, com o e-mail
+cifrado pela chave do cofre (sem ele, o número de uma conta apagada não leva a ninguém).
+A varredura das gravações apaga cada linha em `apagar_em`, 184 dias depois do último
+momento do acesso (o maior período de 6 meses do calendário). Enquanto a conta existe,
+nada mudou: as duas tabelas de origem não são apagadas por ninguém.
+
+Onde: `server/registros-de-acesso.ts`, `server/exclusao-de-conta.ts`,
+`server/varredura-de-gravacoes.ts`, migração 0038.
+
 ## Lições sem data registrada
 
 Vieram no CLAUDE.md antigo sem data. Cada uma virou regra:
