@@ -1,5 +1,5 @@
 import type { Express, Request, Response } from "express";
-import { ROTA_DO_AUDIO_BAIXADO, TIPO_DO_AUDIO, type FormatoDoAudio } from "@shared/baixar-audio";
+import { ROTA_DO_AUDIO_BAIXADO, TIPO_DO_AUDIO, tamanhoEstimadoDoAudio, type FormatoDoAudio } from "@shared/baixar-audio";
 import { ehErroDeBancoIndisponivel } from "../banco-indisponivel";
 import { balcaoDoAudio, lerParteDoBucket, type BalcaoDoAudio } from "../baixar-audio-da-reuniao";
 import { converterPartes, type ParteDoAudio } from "../conversao-do-audio";
@@ -21,7 +21,8 @@ import { sdk } from "./sdk";
  *   download como falho (em vez de guardar um arquivo pela metade como se
  *   estivesse inteiro).
  * - A dona que fecha o download, ou cuja rede para por 5 min, encerra a
- *   conversão; a vaga do balcão volta em qualquer saída. A conexão que fecha
+ *   conversão, e o download que passa do prazo total (prazoTotalDoDownload)
+ *   também; a vaga do balcão volta em qualquer saída. A conexão que fecha
  *   ainda na conferência da sessão nem toma a ficha.
  * - As recusas são JSON `{ codigo }`, como na rota das partes: a tela não lê
  *   esta resposta (a navegação é do próprio navegador), e as recusas que a dona
@@ -33,6 +34,29 @@ import { sdk } from "./sdk";
 
 /** A conexão que fica este tempo sem andar (a rede da dona parou) perde o download, e a vaga volta. */
 export const PRAZO_DA_CONEXAO_PARADA_MS = 5 * 60_000;
+
+/** A velocidade mais lenta que o prazo total aceita: 1 Mbit/s. */
+export const VELOCIDADE_MINIMA_DO_DOWNLOAD_BYTES_POR_SEGUNDO = 125_000;
+/** O que o prazo total dá além do tempo da transmissão: a conversão, o começo lento da rede. */
+export const FOLGA_DO_PRAZO_TOTAL_MS = 10 * 60_000;
+
+/**
+ * O prazo total do download (ressalva da validação da #230, em 23/11): o tempo
+ * de transmitir o arquivo estimado a 1 Mbit/s, mais 10 min. Uma hora de reunião
+ * tem uns 14 min; 12 h, o teto da gravação em partes, uns 56 min. O prazo da
+ * conexão parada (5 min sem andar) não basta sozinho: uma conexão que recebe um
+ * pedaço a cada poucos minutos prendia a vaga do balcão por tempo indefinido.
+ * Passado o prazo, a conexão é cortada, a conversão para e a vaga volta.
+ */
+export function prazoTotalDoDownload(duracaoSegundos: number): number {
+  return FOLGA_DO_PRAZO_TOTAL_MS + Math.ceil(tamanhoEstimadoDoAudio(duracaoSegundos) / VELOCIDADE_MINIMA_DO_DOWNLOAD_BYTES_POR_SEGUNDO) * 1000;
+}
+
+/** Do começo ao fim da última parte, no tempo do player (o mesmo da preparação). */
+function duracaoDasPartesSegundos(partes: ParteDoAudio[]): number {
+  const ultima = partes[partes.length - 1];
+  return ultima ? Math.round((ultima.inicioMs + ultima.duracaoMs) / 1000) : 0;
+}
 
 /**
  * O Content-Disposition do arquivo: o nome em UTF-8 no filename* (RFC 6266 e
@@ -50,6 +74,8 @@ type Dependencias = {
   autenticar: (req: Request) => Promise<{ openId: string; isCron?: boolean }>;
   balcao: Pick<BalcaoDoAudio, "tomar">;
   converter: (partes: ParteDoAudio[], formato: FormatoDoAudio, saida: Response, sinal: AbortSignal) => Promise<void>;
+  /** O prazo total pela duração do áudio; sem ele, prazoTotalDoDownload. Os testes o encurtam. */
+  prazoTotalMs?: (duracaoSegundos: number) => number;
 };
 
 const PADRAO: Dependencias = {
@@ -90,6 +116,11 @@ export function registrarRotaDoAudioBaixado(app: Express, deps: Dependencias = P
     const { ficha, terminar } = tomada;
 
     res.setTimeout(PRAZO_DA_CONEXAO_PARADA_MS, () => res.destroy());
+    // O corte fecha a conexão: o 'close' aborta a conversão, e o finally devolve a vaga.
+    const prazoTotal = setTimeout(() => {
+      console.warn(`[Áudio] o download do áudio da reunião ${ficha.meetingId} passou do prazo total e foi cortado.`);
+      res.destroy();
+    }, (deps.prazoTotalMs ?? prazoTotalDoDownload)(duracaoDasPartesSegundos(ficha.partes)));
     try {
       res.status(200);
       // O nome já veio limpo (nomeDoArquivoDoAudio), sem aspas nem quebra de linha.
@@ -106,6 +137,7 @@ export function registrarRotaDoAudioBaixado(app: Express, deps: Dependencias = P
       }
       res.destroy();
     } finally {
+      clearTimeout(prazoTotal);
       terminar();
     }
   });

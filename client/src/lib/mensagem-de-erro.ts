@@ -290,6 +290,7 @@ const AVISO_POR_RECUSA_DO_AUDIO: Record<CodigoDaRecusaDoAudio, (t: (chave: strin
   AUDIO_AINDA_GRAVANDO: t => t("meetings.audioDownload.stillRecording"),
   AUDIOS_DEMAIS: t => t("meetings.audioDownload.tooMany"),
   AUDIO_OCUPADO: t => t("meetings.audioDownload.busy"),
+  AUDIO_JA_BAIXANDO: t => t("meetings.audioDownload.alreadyDownloading"),
   AUDIO_INDISPONIVEL: t => t("meetings.audioDownload.unavailable"),
 };
 

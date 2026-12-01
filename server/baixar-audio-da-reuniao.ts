@@ -165,42 +165,72 @@ export const FORMATO_DA_FICHA = /^[A-Za-z0-9_-]{32}$/;
  * da parte do recuo do corte em MP3 (G14, parte 2, server/fatias-de-reuniao.ts)
  * toma uma vaga do mesmo balcão enquanto o ffmpeg dela roda (tentarConverter),
  * e o download que chega com as vagas tomadas recebe AUDIO_OCUPADO, como sempre.
+ *
+ * Cada dona ocupa no máximo uma vaga, em um destes estados: a reserva (a
+ * preparação em curso), a ficha que espera o toque ou o download em curso
+ * (ressalva da validação da #230, em 23/11). A ficha que ela não usou dá lugar
+ * à da preparação nova, porque a tela só mostra a última; com a reserva ou o
+ * download em curso, a recusa é AUDIO_JA_BAIXANDO. Trocar a ficha nunca esbarra
+ * no teto da instância: a vaga que sai é a mesma que entra.
  */
 export function criarBalcaoDoAudio(opcoes: { limite?: number; validadeMs?: number; relogio?: () => number } = {}) {
   const limite = opcoes.limite ?? CONVERSOES_DE_AUDIO_SIMULTANEAS;
   const validadeMs = opcoes.validadeMs ?? VALIDADE_DO_ENDERECO_DO_AUDIO_MS;
   const relogio = opcoes.relogio ?? Date.now;
   const fichas = new Map<string, { ficha: FichaDoAudio; venceEm: number }>();
+  /** A vaga de cada dona, pelo openId. */
+  const vagasDasDonas = new Map<string, { estado: "reserva" } | { estado: "ficha"; numero: string } | { estado: "baixando" }>();
   let reservas = 0;
   let emCurso = 0;
   let convertendo = 0;
+  const tirarFicha = (numero: string) => {
+    const guardada = fichas.get(numero);
+    if (!guardada) return;
+    fichas.delete(numero);
+    const vaga = vagasDasDonas.get(guardada.ficha.ownerId);
+    if (vaga?.estado === "ficha" && vaga.numero === numero) vagasDasDonas.delete(guardada.ficha.ownerId);
+  };
   const varrer = () => {
     const agora = relogio();
-    fichas.forEach((guardada, numero) => { if (guardada.venceEm <= agora) fichas.delete(numero); });
+    fichas.forEach((guardada, numero) => { if (guardada.venceEm <= agora) tirarFicha(numero); });
   };
   const tomadas = () => reservas + fichas.size + emCurso + convertendo;
   return {
-    /** Reserva uma vaga, ou recusa com AUDIO_OCUPADO. A vaga vira ficha (emitir) ou volta (soltar). */
-    reservar() {
+    /**
+     * Reserva a vaga da dona, ou recusa: AUDIO_JA_BAIXANDO se ela já prepara ou
+     * baixa um áudio, AUDIO_OCUPADO se a instância está no teto. A ficha dela
+     * que espera o toque sai, e a nova toma o lugar. A vaga vira ficha (emitir)
+     * ou volta (soltar).
+     */
+    reservar(ownerId: string) {
       varrer();
+      const vaga = vagasDasDonas.get(ownerId);
+      if (vaga && vaga.estado !== "ficha") {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: RECUSAS_DO_AUDIO.jaBaixando });
+      }
+      if (vaga) tirarFicha(vaga.numero);
       if (tomadas() >= limite) {
         throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: RECUSAS_DO_AUDIO.ocupado });
       }
       reservas++;
+      vagasDasDonas.set(ownerId, { estado: "reserva" });
       let decidida = false;
       return {
         emitir(ficha: FichaDoAudio): string {
           if (decidida) throw new Error("Esta vaga do balcão do áudio já foi usada.");
+          if (ficha.ownerId !== ownerId) throw new Error("A ficha do áudio é de outra dona que não a da vaga.");
           decidida = true;
           reservas--;
           const numero = crypto.randomBytes(24).toString("base64url");
           fichas.set(numero, { ficha, venceEm: relogio() + validadeMs });
+          vagasDasDonas.set(ownerId, { estado: "ficha", numero });
           return numero;
         },
         soltar() {
           if (decidida) return;
           decidida = true;
           reservas--;
+          if (vagasDasDonas.get(ownerId)?.estado === "reserva") vagasDasDonas.delete(ownerId);
         },
       };
     },
@@ -216,6 +246,7 @@ export function criarBalcaoDoAudio(opcoes: { limite?: number; validadeMs?: numbe
       if (!guardada || guardada.ficha.ownerId !== ownerId) return null;
       fichas.delete(numero);
       emCurso++;
+      vagasDasDonas.set(ownerId, { estado: "baixando" });
       let terminou = false;
       return {
         ficha: guardada.ficha,
@@ -223,6 +254,7 @@ export function criarBalcaoDoAudio(opcoes: { limite?: number; validadeMs?: numbe
           if (terminou) return;
           terminou = true;
           emCurso--;
+          if (vagasDasDonas.get(ownerId)?.estado === "baixando") vagasDasDonas.delete(ownerId);
         },
       };
     },
@@ -249,6 +281,7 @@ export function criarBalcaoDoAudio(opcoes: { limite?: number; validadeMs?: numbe
     /** Só os testes: zera o balcão. */
     esquecer() {
       fichas.clear();
+      vagasDasDonas.clear();
       reservas = 0;
       emCurso = 0;
       convertendo = 0;

@@ -22,7 +22,7 @@ process.env.JWT_SECRET ??= "jwt-secret-somente-para-testes";
  * máquina, obrigatório no CI) e o bucket dublado com tons sintéticos.
  */
 
-const { cabecalhoDoAnexo, registrarRotaDoAudioBaixado } = await import("./_core/rota-do-audio-baixado");
+const { cabecalhoDoAnexo, prazoTotalDoDownload, registrarRotaDoAudioBaixado } = await import("./_core/rota-do-audio-baixado");
 const { criarBalcaoDoAudio } = await import("./baixar-audio-da-reuniao");
 const { BancoIndisponivel } = await import("./banco-indisponivel");
 const { ROTA_DO_AUDIO_BAIXADO } = await import("@shared/baixar-audio");
@@ -31,6 +31,9 @@ const { ObjetoAusenteNoStorageError } = await import("./storage");
 
 const autenticar = vi.fn();
 const converter = vi.fn();
+/** O prazo total que a rota usa nos testes: longo, salvo no teste do prazo. */
+let prazoTotalDoTeste = 60_000;
+const prazoTotalMs = vi.fn((_duracaoSegundos: number) => prazoTotalDoTeste);
 const balcao = criarBalcaoDoAudio({ limite: 5 });
 let servidor: Server;
 let base = "";
@@ -39,7 +42,7 @@ const fechadas: string[] = [];
 
 const CHAVE = "meetings/dona-1/0b6f2c1e/partes/0000-abcd1234.webm";
 const PARTES = [{ seq: 0, storageKey: CHAVE, mimeType: "audio/webm", inicioMs: 0, duracaoMs: 1000 }];
-const emitir = (extra: Record<string, unknown> = {}) => balcao.reservar().emitir({
+const emitir = (extra: Record<string, unknown> = {}) => balcao.reservar("dona-1").emitir({
   ownerId: "dona-1", meetingId: "0b6f2c1e-1111-4222-8333-944445555666", formato: "mp3", nomeDoArquivo: "Reunião com a importadora - 2026-11-18.mp3",
   partes: PARTES, ...extra,
 } as never);
@@ -49,7 +52,7 @@ beforeAll(async () => {
   const app = express();
   app.use(compression());
   app.use((req, res, proximo) => { res.on("close", () => { if (!res.writableFinished) fechadas.push(req.url); }); proximo(); });
-  registrarRotaDoAudioBaixado(app, { autenticar, balcao, converter });
+  registrarRotaDoAudioBaixado(app, { autenticar, balcao, converter, prazoTotalMs });
   await new Promise<void>(pronto => { servidor = app.listen(0, "127.0.0.1", () => pronto()); });
   base = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`;
 });
@@ -57,6 +60,8 @@ afterAll(async () => { await new Promise(fim => servidor.close(fim)); });
 
 beforeEach(() => {
   balcao.esquecer();
+  prazoTotalDoTeste = 60_000;
+  prazoTotalMs.mockClear();
   autenticar.mockReset();
   autenticar.mockResolvedValue({ openId: "dona-1" });
   converter.mockReset();
@@ -213,6 +218,53 @@ describe(`GET ${ROTA_DO_AUDIO_BAIXADO}/{ficha}`, () => {
     await vi.waitFor(() => expect(balcao.ocupadas()).toBe(0), { timeout: 10_000 });
     expect(console.error).not.toHaveBeenCalled();
   });
+
+  // Ressalva da validação da #230 (23/11): o download só tinha o prazo da
+  // conexão parada, e uma conexão que andava devagar prendia a vaga sem fim.
+  it("o download que passa do prazo total é cortado: a conversão para, o aviso vai ao log e a vaga volta", async () => {
+    prazoTotalDoTeste = 300;
+    let sinalDaConversao: AbortSignal | null = null;
+    converter.mockImplementationOnce((_p: unknown, _f: unknown, saida: NodeJS.WritableStream, sinal: AbortSignal) => {
+      sinalDaConversao = sinal;
+      saida.write(Buffer.alloc(1024, 1));
+      return new Promise((_ok, falhar) => sinal.addEventListener("abort", () => falhar(Object.assign(new Error("cancelado"), { name: "AbortError" }))));
+    });
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    // Uma hora e meia de reunião, em duas partes: o prazo é pedido pela duração inteira.
+    const resposta = await baixar(emitir({ partes: [
+      { seq: 0, storageKey: CHAVE, mimeType: "audio/webm", inicioMs: 0, duracaoMs: 600_000 },
+      { seq: 1, storageKey: CHAVE, mimeType: "audio/webm", inicioMs: 4_800_000, duracaoMs: 600_000 },
+    ] }));
+    expect(resposta.status).toBe(200);
+    await expect(resposta.arrayBuffer()).rejects.toThrow();
+    expect(prazoTotalMs).toHaveBeenCalledWith(5_400);
+    await vi.waitFor(() => expect(sinalDaConversao?.aborted).toBe(true), { timeout: 10_000 });
+    await vi.waitFor(() => expect(balcao.ocupadas()).toBe(0), { timeout: 10_000 });
+    expect(aviso).toHaveBeenCalledWith(expect.stringContaining("passou do prazo total"));
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it("o download que termina antes do prazo total não é cortado depois", async () => {
+    prazoTotalDoTeste = 300;
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const resposta = await baixar(emitir());
+    expect(Buffer.from(await resposta.arrayBuffer()).toString()).toBe("ÁUDIO-1ÁUDIO-2");
+    await new Promise(pronto => setTimeout(pronto, 400));
+    expect(aviso).not.toHaveBeenCalled();
+    expect(balcao.ocupadas()).toBe(0);
+  });
+});
+
+describe("prazoTotalDoDownload", () => {
+  it("dá o tempo do arquivo a 1 Mbit/s mais 10 min: uma hora de reunião em uns 14 min, 12 h em menos de uma hora", () => {
+    expect(prazoTotalDoDownload(0)).toBe(10 * 60_000);
+    // 1 h a 64 kbit/s: 28,8 MB, que a 1 Mbit/s levam 231 s.
+    expect(prazoTotalDoDownload(3_600)).toBe(10 * 60_000 + 231_000);
+    const dozeHoras = prazoTotalDoDownload(12 * 3_600);
+    expect(dozeHoras).toBeGreaterThan(50 * 60_000);
+    expect(dozeHoras).toBeLessThan(60 * 60_000);
+    expect(prazoTotalDoDownload(7_200)).toBeGreaterThan(prazoTotalDoDownload(3_600));
+  });
 });
 
 describe("cabecalhoDoAnexo", () => {
@@ -295,7 +347,7 @@ describe.skipIf(!comFfmpeg)("de ponta a ponta: a rota de verdade, com o ffmpeg d
   it.each([["mp3", "audio/mpeg", "mp3"], ["m4a", "audio/mp4", "aac"]] as const)(
     "%s: o navegador recebe o áudio inteiro, as partes emendadas na ordem, sem gzip e sem nada do bucket",
     async (formato, tipo, codec) => {
-      const numero = balcaoReal.reservar().emitir({
+      const numero = balcaoReal.reservar("dona-1").emitir({
         ownerId: "dona-1", meetingId: ID, formato, nomeDoArquivo: `Reunião - 2026-11-18.${formato}`,
         // Fora de ordem de propósito: a conversão segue o seq.
         partes: [
@@ -328,7 +380,7 @@ describe.skipIf(!comFfmpeg)("de ponta a ponta: a rota de verdade, com o ffmpeg d
     ["todas estão estragadas", [`meetings/dona-1/${ID}/partes/0000-estrag00.webm`, `meetings/dona-1/${ID}/partes/0001-estrag11.webm`]],
   ])("nenhuma parte decodifica (%s): a conexão é cortada, o download fica marcado como falho, e a vaga volta", async (_caso, chaves) => {
     for (const chave of chaves) if (chave.includes("estrag")) bucket[chave] = Buffer.from("isto não é áudio de verdade");
-    const numero = balcaoReal.reservar().emitir({
+    const numero = balcaoReal.reservar("dona-1").emitir({
       ownerId: "dona-1", meetingId: ID, formato: "mp3", nomeDoArquivo: "Reunião - 2026-11-18.mp3",
       partes: chaves.map((storageKey, seq) => ({ seq, storageKey, mimeType: "audio/webm", inicioMs: seq * 1000, duracaoMs: 1000 })),
     });
