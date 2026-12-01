@@ -64,7 +64,8 @@ import { MENSAGEM_REUNIAO_NAO_ENCONTRADA } from "./meeting-service";
  *     com quantos, de que origem e o hash de cada endereço (não o endereço).
  *     Quem já tem nesta reunião um e-mail que não saiu o recebe de novo pela
  *     mesma linha, e quem tem um saindo agora fica de fora (separarPeloQueJaHa):
- *     o mesmo e-mail não vai duas vezes, e a linha nova é a única que conta no teto.
+ *     o mesmo e-mail não vai duas vezes. Conta no teto a linha nova e a que
+ *     volta a sair depois de ter nascido fora da janela de 24 h.
  * Depois, fora da transação, a Resend: o que ela aceita vira 'enviado', o que
  * não aceita vira 'falhou', e o pedido fica guardado para o "Tentar de novo".
  * Nada aqui diz se um e-mail digitado é de alguém da WRW.
@@ -195,15 +196,33 @@ async function participantesComEmail(ex: Executor, ownerId: string, meetingId: s
  * Os tetos, contados nas linhas das últimas 24 h: primeiro o da reunião, que
  * diz mais à dona, depois o dela. A linha da reunião excluída perde o endereço
  * e fica: segue contando para a dona.
+ *
+ * Conta a linha que nasceu na janela e também a que SAIU nela (`enviado_em`):
+ * o e-mail que não tinha saído e voltou a sair (o "Tentar de novo", ou o
+ * pedido novo às mesmas pessoas) é um envio de agora, mesmo que a linha tenha
+ * nascido há mais de 24 h. Até a ressalva da validação da #233 (23/11) o teto
+ * contava só as linhas nascidas na janela, e essa volta saía fora dele.
  */
 async function conferirTetos(ex: Executor, ownerId: string, meetingId: string, novos: number, agora: number): Promise<void> {
   const desde = agora - JANELA_DOS_TETOS_MS;
+  const naJanela = or(gt(resumoPorEmail.createdAt, desde), gt(resumoPorEmail.enviadoEm, desde));
   const [daReuniao] = await ex.select({ total: count() }).from(resumoPorEmail)
-    .where(and(eq(resumoPorEmail.ownerId, ownerId), eq(resumoPorEmail.meetingId, meetingId), gt(resumoPorEmail.createdAt, desde)));
+    .where(and(eq(resumoPorEmail.ownerId, ownerId), eq(resumoPorEmail.meetingId, meetingId), naJanela));
   if (Number(daReuniao?.total ?? 0) + novos > EMAILS_POR_REUNIAO_EM_24H) throw recusa("TOO_MANY_REQUESTS", MENSAGEM_RESUMO_POR_EMAIL_TETO_DA_REUNIAO);
   const [daDona] = await ex.select({ total: count() }).from(resumoPorEmail)
-    .where(and(eq(resumoPorEmail.ownerId, ownerId), gt(resumoPorEmail.createdAt, desde)));
+    .where(and(eq(resumoPorEmail.ownerId, ownerId), naJanela));
   if (Number(daDona?.total ?? 0) + novos > EMAILS_POR_DONA_EM_24H) throw recusa("TOO_MANY_REQUESTS", MENSAGEM_RESUMO_POR_EMAIL_TETO_DA_DONA);
+}
+
+/**
+ * Quantas das linhas que voltam a sair agora nasceram antes da janela dos
+ * tetos: essas já não contam (não saíram, então `enviado_em` está vazio), e o
+ * envio de agora entra no teto como uma linha nova. As que nasceram na janela
+ * já contam e não entram de novo.
+ */
+export function voltamDeForaDaJanela(linhas: Array<{ createdAt: number }>, agora: number): number {
+  const desde = agora - JANELA_DOS_TETOS_MS;
+  return linhas.filter(linha => Number(linha.createdAt) <= desde).length;
 }
 
 /** A reunião da dona, travada até o fim da transação, ou NOT_FOUND. */
@@ -263,6 +282,7 @@ export type LinhaQueNaoSaiu = {
   loteId: string;
   status: "pendente" | "falhou";
   tentativas: number;
+  createdAt: number;
   updatedAt: number;
 };
 
@@ -270,7 +290,8 @@ export type LinhaQueNaoSaiu = {
 async function linhasQueNaoSairam(ex: Executor, ownerId: string, meetingId: string): Promise<LinhaQueNaoSaiu[]> {
   const linhas = await ex.select({
     id: resumoPorEmail.id, destinatario: resumoPorEmail.destinatario, origem: resumoPorEmail.origem, idioma: resumoPorEmail.idioma,
-    loteId: resumoPorEmail.loteId, status: resumoPorEmail.status, tentativas: resumoPorEmail.tentativas, updatedAt: resumoPorEmail.updatedAt,
+    loteId: resumoPorEmail.loteId, status: resumoPorEmail.status, tentativas: resumoPorEmail.tentativas,
+    createdAt: resumoPorEmail.createdAt, updatedAt: resumoPorEmail.updatedAt,
   }).from(resumoPorEmail).where(and(
     eq(resumoPorEmail.ownerId, ownerId),
     eq(resumoPorEmail.meetingId, meetingId),
@@ -286,6 +307,7 @@ async function linhasQueNaoSairam(ex: Executor, ownerId: string, meetingId: stri
     loteId: linha.loteId,
     status: linha.status as "pendente" | "falhou",
     tentativas: Number(linha.tentativas),
+    createdAt: Number(linha.createdAt),
     updatedAt: Number(linha.updatedAt),
   }));
 }
@@ -429,8 +451,8 @@ export async function mandarResumoPorEmail(
     const daAgenda = (await participantesComEmail(tx, dona.openId, meetingId)).map(participante => participante.email);
     const destinatarias = destinatariasDoPedido(pedido, { emailDaDona: conta.email?.trim() || null, daAgenda });
     const { novas, deNovo, jaSaindo } = separarPeloQueJaHa(destinatarias, await linhasQueNaoSairam(tx, dona.openId, meetingId), agora);
-    // Só a linha nova conta no teto: a que volta a sair já contou quando nasceu.
-    await conferirTetos(tx, dona.openId, meetingId, novas.length, agora);
+    // A linha nova conta no teto; a que volta a sair só conta se nasceu antes da janela (na janela, já conta).
+    await conferirTetos(tx, dona.openId, meetingId, novas.length + voltamDeForaDaJanela(deNovo.map(item => item.linha), agora), agora);
 
     const semGravacao = reuniaoSemGravacao(reuniao);
     let link = linkDaReuniao(reuniao);
@@ -526,10 +548,11 @@ function condicaoDoMandarDeNovo(ownerId: string, meetingId: string, agora: numbe
 
 /**
  * O "Tentar de novo": manda outra vez o que não saiu desta reunião, até
- * TENTATIVAS_POR_EMAIL_MAX vezes por e-mail. Não cria linha, então não conta
- * outra vez nos tetos. O e-mail com o link aberto só sai com o link ligado: se
- * a dona o desligou depois da falha, ela manda de novo pelo painel, com a
- * confirmação.
+ * TENTATIVAS_POR_EMAIL_MAX vezes por e-mail. Não cria linha: a que nasceu nas
+ * últimas 24 h já conta no teto e não conta de novo; a que nasceu antes conta
+ * como envio de agora (voltamDeForaDaJanela), e com o teto cheio nada sai. O
+ * e-mail com o link aberto só sai com o link ligado: se a dona o desligou
+ * depois da falha, ela manda de novo pelo painel, com a confirmação.
  */
 export async function mandarResumoPorEmailDeNovo(dona: DonaDoEnvio, meetingId: string, requisicao: RequisicaoDoEnvio): Promise<{ enviados: number; falharam: number }> {
   const site = siteDosLinks();
@@ -547,10 +570,14 @@ export async function mandarResumoPorEmailDeNovo(dona: DonaDoEnvio, meetingId: s
     const linhas = await tx.select({
       id: resumoPorEmail.id, destinatario: resumoPorEmail.destinatario, origem: resumoPorEmail.origem,
       automatico: resumoPorEmail.automatico, idioma: resumoPorEmail.idioma, loteId: resumoPorEmail.loteId,
+      createdAt: resumoPorEmail.createdAt,
     }).from(resumoPorEmail).where(condicaoDoMandarDeNovo(dona.openId, meetingId, agora));
     if (!linhas.length) throw recusa("PRECONDITION_FAILED", MENSAGEM_RESUMO_POR_EMAIL_NADA_A_REENVIAR);
     if (reuniao.status !== "ready") throw recusa("PRECONDITION_FAILED", MENSAGEM_RESUMO_POR_EMAIL_SEM_RESUMO);
     if (!reuniao.token && linhas.some(linha => !ligado(linha.automatico))) throw recusa("PRECONDITION_FAILED", MENSAGEM_RESUMO_POR_EMAIL_LINK_DESLIGADO);
+    // A linha que nasceu antes da janela dos tetos sai agora: conta como envio de agora.
+    const antigas = voltamDeForaDaJanela(linhas, agora);
+    if (antigas) await conferirTetos(tx, dona.openId, meetingId, antigas, agora);
     const ids = linhas.map(linha => linha.id);
     await tx.update(resumoPorEmail).set({ status: "pendente", updatedAt: agora })
       .where(and(eq(resumoPorEmail.ownerId, dona.openId), inArray(resumoPorEmail.id, ids)));
@@ -659,16 +686,29 @@ export async function definirEnvioAutomaticoDoResumo(dona: DonaDoEnvio, ligar: b
   return { automatico: ligar };
 }
 
+/** A ação da auditoria da junção (server/juntar-reunioes.ts), escrita ali sem constante exportada. */
+const ACAO_DA_JUNCAO = "MEETINGS_JOINED";
+
 /**
  * O envio automático, chamado pela fila do resumo (server/fila-do-resumo.ts)
  * logo depois de gravar um resumo. Só faz algo quando a dona ligou a opção, a
  * conta está ativa e tem e-mail, a reunião está pronta, o resumo é o primeiro
- * (versão 1) e a reunião ainda não teve e-mail automático: o "Refazer como…" e
- * o reprocesso não mandam de novo. Vai só para a dona, com o link da reunião
- * na conta dela, e conta no teto dela; com o teto cheio, não sai. Nunca lança:
- * a fila do resumo segue, e a falha fica no log e na linha 'falhou', que a
- * dona manda de novo pelo painel.
+ * dela e a reunião ainda não teve e-mail automático. Vai só para a dona, com o
+ * link da reunião na conta dela, e conta no teto dela; com o teto cheio, não
+ * sai. Nunca lança: a fila do resumo segue, e a falha fica no log e na linha
+ * 'falhou', que a dona manda de novo pelo painel.
+ *
+ * "O primeiro resumo" é a versão 1 numa reunião que não recebeu outras:
+ * - o "Refazer como…" sobe a versão e não manda;
+ * - o reprocesso só pega a reunião que falhou, que não teve resumo, e o
+ *   primeiro resumo dela manda;
+ * - a junção (H17) apaga o resumo da reunião que fica, e o refeito volta à
+ *   versão 1. Sem a guarda da junção, a reunião antiga de quem ligou a opção
+ *   depois do primeiro resumo dela mandava o e-mail ao ser juntada (ressalva da
+ *   validação da #233, em 23/11). A reunião que falhou e recebeu outras também
+ *   não manda.
  */
+
 export async function envioAutomaticoDoResumo(ownerId: string, meetingId: string): Promise<void> {
   try {
     const db = await exigirDb();
@@ -693,6 +733,13 @@ export async function envioAutomaticoDoResumo(ownerId: string, meetingId: string
       if (reuniao?.status !== "ready" || estaNaLixeira(reuniao.trashedAt)) return null;
       const resumo = await temResumoGravado(tx, ownerId, meetingId);
       if (resumo?.versao !== 1) return null;
+      // A reunião que recebeu outras (a junção, H17) teve o resumo refeito do
+      // zero, e a versão voltou a 1: não é o primeiro resumo dela. A prova é a
+      // auditoria da junção, que entra na transação dela (server/juntar-reunioes.ts).
+      const [juntou] = await tx.select({ id: auditLogs.id }).from(auditLogs)
+        .where(and(eq(auditLogs.userId, conta.id), eq(auditLogs.action, ACAO_DA_JUNCAO), eq(auditLogs.resourceId, meetingId)))
+        .limit(1);
+      if (juntou) return null;
       const [jaMandado] = await tx.select({ id: resumoPorEmail.id }).from(resumoPorEmail)
         .where(and(eq(resumoPorEmail.ownerId, ownerId), eq(resumoPorEmail.meetingId, meetingId), eq(resumoPorEmail.automatico, true)))
         .limit(1);

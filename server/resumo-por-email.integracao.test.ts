@@ -412,6 +412,50 @@ describe.skipIf(!temBanco)("Resumo por e-mail no banco (integração)", () => {
       expect(erro).toMatchObject({ code: "TOO_MANY_REQUESTS", message: MENSAGEM_RESUMO_POR_EMAIL_TETO_DA_DONA });
       await expect(painelDoResumoPorEmail(dona.openId, meetingId)).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
+
+    // Ressalva da validação da #233 (23/11): o e-mail que não saiu e volta a sair
+    // depois de 24 h ficava fora do teto, porque o teto contava só as linhas
+    // nascidas na janela, e a dele nasceu antes.
+    async function semearFalha(dona: { openId: string }, meetingId: string, destinatario: string, createdAt: number) {
+      const db = (await getDb())!;
+      await db.insert(resumoPorEmail).values({
+        id: crypto.randomUUID(), meetingId, ownerId: dona.openId, loteId: crypto.randomUUID(), destinatario, origem: "digitado" as const,
+        idioma: "pt-BR", status: "falhou" as const, automatico: false, tentativas: 1, createdAt, updatedAt: createdAt,
+      });
+    }
+    const antesDaJanela = () => Date.now() - JANELA_DOS_TETOS_MS - 60_000;
+
+    it("o Tentar de novo de um e-mail que nasceu antes da janela conta no teto: com a dona no teto, nada sai", async () => {
+      const { dona, meetingId } = await cenario({ link: true });
+      await semearFalha(dona, meetingId, `velho-${sufixo()}@teste.invalid`, antesDaJanela());
+      await semearLinhas(dona, crypto.randomUUID(), EMAILS_POR_DONA_EM_24H);
+      const erro = await recusaDe(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO));
+      expect(erro).toMatchObject({ code: "TOO_MANY_REQUESTS", message: MENSAGEM_RESUMO_POR_EMAIL_TETO_DA_DONA });
+      expect(dubles.lote).not.toHaveBeenCalled();
+      expect((await linhasDa(meetingId)).map(l => [l.status, l.tentativas])).toEqual([["falhou", 1]]);
+    });
+
+    it("o e-mail de antes da janela que volta a sair passa a contar nela: o pedido seguinte esbarra no teto", async () => {
+      const { dona, meetingId } = await cenario({ link: true });
+      await semearFalha(dona, meetingId, `velho-${sufixo()}@teste.invalid`, antesDaJanela());
+      await semearLinhas(dona, crypto.randomUUID(), EMAILS_POR_DONA_EM_24H - 2);
+      // As 48 da janela e o de antes, que sai agora: 49.
+      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 1, falharam: 0 });
+      // Ele saiu agora (enviado_em) e conta: 49 mais 2 passa de 50.
+      const erro = await recusaDe(mandarResumoPorEmail(dona, meetingId, pedido({ paraMim: true, outros: [`novo-${sufixo()}@teste.invalid`] }), REQUISICAO));
+      expect(erro).toMatchObject({ code: "TOO_MANY_REQUESTS", message: MENSAGEM_RESUMO_POR_EMAIL_TETO_DA_DONA });
+      await expect(mandarResumoPorEmail(dona, meetingId, pedido({ paraMim: true }), REQUISICAO)).resolves.toMatchObject({ enviados: 1 });
+    });
+
+    it("o pedido novo à pessoa cujo e-mail de antes da janela não saiu reaproveita a linha e a conta no teto", async () => {
+      const { dona, meetingId } = await cenario({ link: true });
+      const velho = `velho-${sufixo()}@teste.invalid`;
+      await semearFalha(dona, meetingId, velho, antesDaJanela());
+      await semearLinhas(dona, crypto.randomUUID(), EMAILS_POR_DONA_EM_24H);
+      const erro = await recusaDe(mandarResumoPorEmail(dona, meetingId, pedido({ outros: [velho] }), REQUISICAO));
+      expect(erro).toMatchObject({ code: "TOO_MANY_REQUESTS", message: MENSAGEM_RESUMO_POR_EMAIL_TETO_DA_DONA });
+      expect(dubles.lote).not.toHaveBeenCalled();
+    });
   });
 
   // Pacote 4d: o e-mail (H22) segue a senha e o áudio do link aberto (H23),
@@ -784,6 +828,30 @@ describe.skipIf(!temBanco)("Resumo por e-mail no banco (integração)", () => {
       for (const c of [refeito, desativada, semEmail]) await envioAutomaticoDoResumo(c.dona.openId, c.meetingId);
       for (const c of [refeito, desativada, semEmail]) expect(await linhasDa(c.meetingId)).toEqual([]);
       expect(dubles.lote).not.toHaveBeenCalled();
+    });
+
+    // Ressalva da validação da #233 (23/11): a junção (H17) apaga o resumo da
+    // reunião que fica e o refeito volta à versão 1. Quem ligou o automático
+    // depois do primeiro resumo recebia o e-mail de uma reunião antiga.
+    it("a reunião que recebeu outras (a junção) não manda, mesmo com o resumo refeito na versão 1; a da mesma dona sem junção manda", async () => {
+      const juntada = await cenario({ automatico: true });
+      await (await getDb())!.insert(auditLogs).values({
+        userId: juntada.dona.id, action: "MEETINGS_JOINED", resource: "meetings", resourceId: juntada.meetingId,
+        details: { juntadas: [crypto.randomUUID()] }, status: "success", riskLevel: "low",
+      });
+      await envioAutomaticoDoResumo(juntada.dona.openId, juntada.meetingId);
+      expect(await linhasDa(juntada.meetingId)).toEqual([]);
+      expect(dubles.lote).not.toHaveBeenCalled();
+
+      // A prova da junção de OUTRA reunião não segura esta.
+      const sem = await cenario({ automatico: true });
+      await (await getDb())!.insert(auditLogs).values({
+        userId: sem.dona.id, action: "MEETINGS_JOINED", resource: "meetings", resourceId: crypto.randomUUID(),
+        details: { juntadas: [] }, status: "success", riskLevel: "low",
+      });
+      await envioAutomaticoDoResumo(sem.dona.openId, sem.meetingId);
+      expect((await linhasDa(sem.meetingId)).map(l => l.automatico)).toEqual([true]);
+      expect(dubles.lote).toHaveBeenCalledTimes(1);
     });
 
     it("a reunião que foi para a lixeira entre a fila e o envio (H7d): o automático não manda nada, e o painel e o envio dela são 'não encontrada'", async () => {

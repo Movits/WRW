@@ -2,11 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 process.env.JWT_SECRET ??= "jwt-secret-somente-para-testes";
 
-const { comPrazo, destinatariasDoPedido, hashDoEmail, linkDaReuniao, PRAZO_DA_RESEND_MS, reuniaoSemGravacao, separarPeloQueJaHa } = await import("./resumo-por-email");
+const { comPrazo, destinatariasDoPedido, hashDoEmail, linkDaReuniao, PRAZO_DA_RESEND_MS, reuniaoSemGravacao, separarPeloQueJaHa, voltamDeForaDaJanela } = await import("./resumo-por-email");
 type LinhaQueNaoSaiu = import("./resumo-por-email").LinhaQueNaoSaiu;
 const {
   DESTINATARIAS_POR_ENVIO_MAX,
   EMAILS_DIGITADOS_POR_ENVIO_MAX,
+  JANELA_DOS_TETOS_MS,
   MENSAGEM_RESUMO_POR_EMAIL_DEMAIS,
   MENSAGEM_RESUMO_POR_EMAIL_EMAIL_INVALIDO,
   MENSAGEM_RESUMO_POR_EMAIL_FORA_DA_AGENDA,
@@ -129,7 +130,8 @@ describe("hashDoEmail", () => {
 describe("separarPeloQueJaHa: o pedido novo diante do que não saiu nesta reunião", () => {
   const AGORA = 1_800_000_000_000;
   const linha = (extra: Partial<LinhaQueNaoSaiu> & Pick<LinhaQueNaoSaiu, "destinatario">): LinhaQueNaoSaiu => ({
-    id: `linha-${extra.destinatario}`, origem: "digitado", idioma: "pt-BR", loteId: "lote-1", status: "falhou", tentativas: 1, updatedAt: AGORA - 60_000, ...extra,
+    id: `linha-${extra.destinatario}`, origem: "digitado", idioma: "pt-BR", loteId: "lote-1", status: "falhou", tentativas: 1,
+    createdAt: AGORA - 120_000, updatedAt: AGORA - 60_000, ...extra,
   });
   const ana = { email: "Ana@Exemplo.invalid", origem: "participante" as const };
   const bia = { email: "bia@exemplo.invalid", origem: "digitado" as const };
@@ -158,6 +160,21 @@ describe("separarPeloQueJaHa: o pedido novo diante do que não saiu nesta reuni�
     // A participante que antes foi digitada recebe o mesmo texto: reaproveita.
     const digitadaAntes = linha({ destinatario: "ana@exemplo.invalid", origem: "digitado" });
     expect(separarPeloQueJaHa([ana], [digitadaAntes], AGORA).deNovo).toHaveLength(1);
+  });
+});
+
+// Ressalva da validação da #233 (23/11): o e-mail que volta a sair depois de
+// 24 h não contava no teto, porque o teto contava só as linhas nascidas na janela.
+describe("voltamDeForaDaJanela: as linhas que voltam a sair e já não contam no teto", () => {
+  const AGORA = 1_800_000_000_000;
+  it("conta só as que nasceram antes da janela de 24 h; as da janela já contam", () => {
+    expect(voltamDeForaDaJanela([], AGORA)).toBe(0);
+    expect(voltamDeForaDaJanela([
+      { createdAt: AGORA - 60_000 },
+      { createdAt: AGORA - JANELA_DOS_TETOS_MS + 1 },
+      { createdAt: AGORA - JANELA_DOS_TETOS_MS },
+      { createdAt: AGORA - 3 * JANELA_DOS_TETOS_MS },
+    ], AGORA)).toBe(2);
   });
 });
 
