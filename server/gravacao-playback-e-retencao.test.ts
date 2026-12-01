@@ -58,7 +58,14 @@ const renderizar = (condicao?: SQL): Predicado => {
 const REUNIAO_DA_DONA = { sql: "(`meetings`.`id` = ? and `meetings`.`owner_id` = ?)", params: ["reuniao-1", "dona-1"] };
 const derivadaDaReuniaoDaDona = (tabela: string) => ({ sql: `(\`${tabela}\`.\`meeting_id\` = ? and \`${tabela}\`.\`owner_id\` = ?)`, params: ["reuniao-1", "dona-1"] });
 
-type Operacao = { tabela: unknown } & Predicado;
+// A pendência da reunião sai pela chave, com a reunião e a dona repetidas no WHERE.
+const PENDENCIA_DA_REUNIAO = {
+  sql: "(`network_sugestoes`.`id` = ? and (`network_sugestoes`.`meeting_id` = ? and `network_sugestoes`.`owner_id` = ?))",
+  params: ["pendencia-1", "reuniao-1", "dona-1"],
+};
+
+// `trava`: a pedida na leitura (`.for("update")`); ausente na leitura comum.
+type Operacao = { tabela: unknown; trava?: string } & Predicado;
 const delecoes: Operacao[] = [];
 const tabelasApagadas = () => delecoes.map(operacao => operacao.tabela);
 const leituras: Operacao[] = [];
@@ -72,10 +79,11 @@ const sequencia: string[] = [];
 let deleteQueFalha: ((ordem: number) => Error | null) | null = null;
 
 /** where() do drizzle é "thenable": dá para aguardar direto ou encadear. */
-const consulta = (linhas: Record<string, unknown>[]) => ({
+const consulta = (linhas: Record<string, unknown>[], leitura?: Operacao) => ({
   limit: async () => linhas,
   // síncrono de propósito: o drizzle encadeia .orderBy(...).limit(...)
-  orderBy: (ordem: unknown) => { ordenacoes.push(ordem); return consulta(linhas); },
+  orderBy: (ordem: unknown) => { ordenacoes.push(ordem); return consulta(linhas, leitura); },
+  for: (trava: string) => { if (leitura) leitura.trava = trava; return consulta(linhas, leitura); },
   then: (resolver: (valor: Record<string, unknown>[]) => unknown) => resolver(linhas),
 });
 
@@ -88,6 +96,7 @@ const falhasNaLeitura = new Map<unknown, unknown>();
 const consultaQueFalha = (erro: unknown): Record<string, unknown> => ({
   limit: async () => { throw erro; },
   orderBy: () => consultaQueFalha(erro),
+  for: () => consultaQueFalha(erro),
   then: (resolver: (valor: never) => unknown, rejeitar: (motivo: unknown) => unknown) => Promise.reject(erro).then(resolver, rejeitar),
 });
 /** O erro do driver como ele chega de verdade: DrizzleQueryError com a causa ECONNREFUSED. */
@@ -115,9 +124,10 @@ const projetar = (tabela: unknown, projecao: Record<string, unknown> | undefined
 const fakeDb = {
   select: (projecao?: Record<string, unknown>) => {
     const ondeDe = (tabela: unknown) => (condicao?: SQL) => {
-      leituras.push({ tabela, ...renderizar(condicao) });
+      const leitura: Operacao = { tabela, ...renderizar(condicao) };
+      leituras.push(leitura);
       if (falhasNaLeitura.has(tabela)) return consultaQueFalha(falhasNaLeitura.get(tabela));
-      return consulta(projetar(tabela, projecao, tabelas.get(tabela) ?? []));
+      return consulta(projetar(tabela, projecao, tabelas.get(tabela) ?? []), leitura);
     };
     // A varredura junta a reunião (LEFT JOIN) para pular a que está em
     // 'processing', e a lista junta o contato e o contexto para os nomes (H7c);
@@ -184,6 +194,7 @@ beforeEach(() => {
   apagarAudio.mockReset();
   apagarAudio.mockImplementation(async () => {});
   tabelas.set(schema.meetings, [REUNIAO]);
+  tabelas.set(schema.networkSugestoes, [{ id: "pendencia-1", meetingId: "reuniao-1", ownerId: "dona-1" }]);
   tabelas.set(schema.meetingTranscripts, []);
   tabelas.set(schema.meetingEntities, []);
   tabelas.set(schema.meetingContactSuggestions, []);
@@ -594,7 +605,7 @@ describe("Exclusão — apagar a reunião apaga a VOZ, não só a linha", () => 
     const esperado = new Map<unknown, Predicado>([
       [schema.meetingContactSuggestions, derivadaDaReuniaoDaDona("meeting_contact_suggestions")],
       // Meu Network Inteligente: as pendências tiradas da reunião carregam trechos da transcrição.
-      [schema.networkSugestoes, derivadaDaReuniaoDaDona("network_sugestoes")],
+      [schema.networkSugestoes, PENDENCIA_DA_REUNIAO],
       [schema.meetingEntities, derivadaDaReuniaoDaDona("meeting_entities")],
       [schema.meetingTranscripts, derivadaDaReuniaoDaDona("meeting_transcripts")],
       [schema.meetingTranscriptTranslations, derivadaDaReuniaoDaDona("meeting_transcript_translations")],
@@ -609,6 +620,8 @@ describe("Exclusão — apagar a reunião apaga a VOZ, não só a linha", () => 
       [schema.meetingRecordings, { sql: "(`meeting_recordings`.`owner_id` = ? and `meeting_recordings`.`id` in (?))", params: ["dona-1", "grav-1"] }],
       [schema.meetings, REUNIAO_DA_DONA],
     ]);
+    expect(leituras.filter(operacao => operacao.tabela === schema.networkSugestoes))
+      .toEqual([{ tabela: schema.networkSugestoes, ...derivadaDaReuniaoDaDona("network_sugestoes"), trava: "update" }]);
     expect(delecoes).toHaveLength(esperado.size);
     for (const operacao of delecoes) {
       // `or` citaria as mesmas colunas e apagaria os derivados de TODAS as
