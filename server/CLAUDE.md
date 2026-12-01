@@ -275,6 +275,20 @@ tentativa e é conferida antes de cada gravação (`antesDeGravar`).
 Consulta nova a `contact_assets` ou `contact_needs` leva a dona no WHERE (o índice é
 dona + contato).
 
+## Excluir a conta: 30 dias de arrependimento (28/11/2026)
+
+`conta.pedirExclusaoDaConta` (as três travas de `routers/conta.ts`: o e-mail digitado, a
+senha e a última administradora, mais o motivo de `MOTIVOS_DE_SAIDA`) só GRAVA O PEDIDO
+(`pedirExclusao`, `server/exclusao-adiada.ts`): `isActive = false`, `users.exclusao_pedida_em`,
+as sessões caem e o motivo vai a `saidas_da_conta`, sem a conta, numa transação. Nada sai.
+As três portas de entrada (senha em `auth.ts`, Google em `entrar-com-google.ts`, chave de
+acesso em `chaves-de-acesso.ts`) deixam passar a conta que `podeVoltar` e, conferida a
+credencial, `cancelarNaEntrada` a reativa (o prazo vai no WHERE; a conta desativada pela
+equipe, sem a marca, segue recusada). Vencidos os 30 dias, a varredura das gravações chama
+`excluirContasVencidas`, que toma a conta (marca 0) e roda `excluirConta`, a exclusão
+definitiva de sempre, com o `ACCOUNT_DELETED` de antes. Porta de entrada nova passa pelas
+duas funções. Saldo a sacar, quando existir, entra em `impedimentosDaSaida`.
+
 ## Acesso a dados: banco fora do ar é erro
 
 `server/db.ts` é a camada única (usuárias, oportunidades, Ouro, segurança, matches, rede

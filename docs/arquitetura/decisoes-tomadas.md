@@ -940,6 +940,23 @@ gravado não se renomeia" no CLAUDE.md da raiz).
 - **Custo aceito:** o bucket do Backblaze B2 passa a crescer sem limite (63,9 MB e 79
   arquivos em 26/11; o plano grátis vai até 10 GB).
 
+## 28/11/2026 — excluir a conta tem 30 dias de arrependimento
+
+- **Quem:** Roberto, 28/11, no chat em que testava o gravador: a exclusão confirmada era
+  imediata, e um engano levava todos os contatos e reuniões sem volta. Pediu o prazo dos 30
+  dias da lixeira das reuniões e um "por que você está saindo" com retorno ao time. Mudança
+  rápida, sem esperar a Cris: ela é avisada depois e revisa a Política de Privacidade.
+- **O quê:** pedir a exclusão (o mesmo e-mail digitado e a senha de antes, depois do motivo)
+  desativa a conta na hora (some de toda consulta de terceiros e a sessão cai) e a guarda
+  por 30 dias. Entrar de novo dentro do prazo, por senha, Google ou chave de acesso, desfaz o
+  pedido e deixa um aviso no sino. Vencido o prazo, a varredura das gravações roda a
+  exclusão definitiva de sempre (`server/exclusao-de-conta.ts`). O motivo (lista fechada) e
+  o comentário opcional vão a `saidas_da_conta`, sem a conta. O Termo Geral (19.3) já
+  permite manter os dados por até 90 dias depois do encerramento.
+- **Como:** `users.exclusao_pedida_em` (migração 0039) e `server/exclusao-adiada.ts`. O
+  saldo na plataforma ainda não existe; quando existir, "saque antes de sair" entra em
+  `impedimentosDaSaida`, que o pedido já consulta.
+
 ---
 
 ## 30/11/2026 — os registros de acesso da conta excluída ficam 6 meses
