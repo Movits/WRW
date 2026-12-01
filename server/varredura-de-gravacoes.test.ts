@@ -38,6 +38,11 @@ vi.mock("./lixeira-de-reunioes", () => ({ esvaziarLixeiraVencida: (...args: unkn
 // exclusão faz no banco está em server/exclusao-adiada.integracao.test.ts.
 const excluirContasVencidas = vi.hoisted(() => vi.fn());
 vi.mock("./exclusao-adiada", () => ({ excluirContasVencidas: (...args: unknown[]) => excluirContasVencidas(...args) }));
+// Os registros de acesso das contas excluídas com mais de 6 meses (Marco Civil)
+// saem no mesmo laço, depois da lixeira; o que isso faz no banco está em
+// server/registros-de-acesso.integracao.test.ts.
+const apagarRegistrosDeAcessoVencidos = vi.hoisted(() => vi.fn(async () => 0));
+vi.mock("./registros-de-acesso", () => ({ apagarRegistrosDeAcessoVencidos: (...args: unknown[]) => apagarRegistrosDeAcessoVencidos(...(args as [])) }));
 vi.mock("./db", () => ({ exigirDb: async () => ({ banco: "dublê" }) }));
 
 type Laco = typeof import("./varredura-de-gravacoes");
@@ -52,7 +57,7 @@ function passadaPendente() {
   return { terminar: (r = { encontradas: 0, apagadas: 0 }) => terminar(r), falhar: (erro: unknown) => falhar(erro) };
 }
 /** Deixa correr as microtarefas encadeadas no fim de uma passada (log, auditoria, agendar a próxima). */
-const esvaziar = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+const esvaziar = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -61,6 +66,8 @@ beforeEach(async () => {
   limparGravacoesVencidas.mockResolvedValue({ encontradas: 0, apagadas: 0 });
   tirarOPrazoDosArquivosDeAntes.mockReset();
   tirarOPrazoDosArquivosDeAntes.mockResolvedValue(0);
+  apagarRegistrosDeAcessoVencidos.mockReset();
+  apagarRegistrosDeAcessoVencidos.mockResolvedValue(0);
   esvaziarLixeiraVencida.mockReset();
   esvaziarLixeiraVencida.mockResolvedValue({ encontradas: 0, apagadas: 0 });
   excluirContasVencidas.mockReset();
@@ -320,6 +327,31 @@ describe("as contas com o prazo de arrependimento vencido no mesmo laço", () =>
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).toContain("prazo de arrependimento vencido");
     await vi.advanceTimersByTimeAsync(laco.INTERVALO_DA_VARREDURA_DE_GRAVACOES_MS);
     expect(excluirContasVencidas).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("os registros de acesso de contas excluídas (Marco Civil) no mesmo laço", () => {
+  it("cada passada apaga os vencidos, também sem STORAGE_BUCKET, e o que saiu vai para o log", async () => {
+    delete process.env.STORAGE_BUCKET;
+    apagarRegistrosDeAcessoVencidos.mockResolvedValueOnce(4);
+    laco.iniciarVarreduraDeGravacoes();
+    await esvaziar();
+    expect(apagarRegistrosDeAcessoVencidos).toHaveBeenCalledTimes(1);
+    expect(apagarRegistrosDeAcessoVencidos).toHaveBeenCalledWith({ banco: "dublê" });
+    expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).toContain("4 apagados");
+    await vi.advanceTimersByTimeAsync(laco.INTERVALO_DA_VARREDURA_DE_GRAVACOES_MS);
+    expect(apagarRegistrosDeAcessoVencidos).toHaveBeenCalledTimes(2);
+  });
+
+  it("o erro vai para o log e não segura a passada seguinte; o erro da lixeira não o impede", async () => {
+    esvaziarLixeiraVencida.mockRejectedValueOnce(new Error("lixeira fora"));
+    apagarRegistrosDeAcessoVencidos.mockRejectedValueOnce(Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }));
+    laco.iniciarVarreduraDeGravacoes();
+    await esvaziar();
+    expect(apagarRegistrosDeAcessoVencidos).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).toContain("registros de acesso vencidos");
+    await vi.advanceTimersByTimeAsync(laco.INTERVALO_DA_VARREDURA_DE_GRAVACOES_MS);
+    expect(apagarRegistrosDeAcessoVencidos).toHaveBeenCalledTimes(2);
   });
 });
 

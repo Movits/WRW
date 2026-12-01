@@ -2954,3 +2954,32 @@ export const dealClosures = mysqlTable("deal_closures", {
 }));
 
 export type DealClosure = typeof dealClosures.$inferSelect;
+
+// Os registros de acesso de uma conta EXCLUÍDA, guardados por 6 meses
+// (Marco Civil da Internet, Lei 12.965/2014, art. 15; Política de Privacidade,
+// seção 8). Antes de apagar a conta, `excluirConta` copia para cá as sessões e
+// as linhas de auditoria com IP dos últimos 6 meses; a varredura apaga cada
+// linha em `apagar_em`. Só sai daqui por ordem judicial (art. 15, § 3º), nunca
+// por leitura de tela. O e-mail vai cifrado (chave do cofre): sem ele, o número
+// da conta apagada não leva a ninguém. Nada aqui tem `userId`: a conta já não
+// existe, e a exclusão de outra conta não deve tocar nestas linhas.
+export const registrosDeAcessoGuardados = mysqlTable("registros_de_acesso_guardados", {
+  id:           int("id").autoincrement().primaryKey(),
+  // O id da conta excluída (users.id), só para agrupar as linhas da mesma conta.
+  contaId:      int("conta_id").notNull(),
+  emailCifrado: text("email_cifrado"),
+  // "sessao" (sessions) ou "auditoria" (audit_logs com IP).
+  origem:       varchar("origem", { length: 20 }).notNull(),
+  // A ação da auditoria (LOGIN, por exemplo); nula na sessão.
+  acao:         varchar("acao", { length: 100 }),
+  ipAddress:    varchar("ip_address", { length: 45 }),
+  userAgent:    text("user_agent"),
+  // Quando o acesso começou (ms) e, na sessão, o último uso.
+  ocorridoEm:   bigint("ocorrido_em", { mode: "number" }).notNull(),
+  ultimoUsoEm:  bigint("ultimo_uso_em", { mode: "number" }),
+  // 6 meses depois do último momento do acesso; a varredura apaga a linha aqui.
+  apagarEm:     bigint("apagar_em", { mode: "number" }).notNull(),
+}, (table) => ({
+  apagarEmIdx: index("registros_de_acesso_apagar_em_idx").on(table.apagarEm),
+  contaIdx:    index("registros_de_acesso_conta_idx").on(table.contaId),
+}));

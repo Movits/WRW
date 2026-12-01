@@ -271,8 +271,15 @@
     {
       "idx": 38,
       "version": "5",
-      "when": 1795904987314,
-      "tag": "0038_exclusao-com-prazo",
+      "when": 1796047468399,
+      "tag": "0038_registros-de-acesso",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "5",
+      "when": 1796152200611,
+      "tag": "0039_exclusao-com-prazo",
       "breakpoints": true
     }
   ]

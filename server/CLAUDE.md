@@ -538,6 +538,11 @@ sem ele).
   `ARQUIVO_SEM_PRAZO`. Até 26/11 eram 30 dias desde o envio
   (`PRAZO_DOS_ARQUIVOS_ATE_26_11_MS`, que só lê o passado), e a passada do boot tira esse
   prazo das linhas antigas (`tirarOPrazoDosArquivosDeAntes`).
+- **Registros de acesso da conta excluída** (Marco Civil, art. 15; decisão do Roberto de
+  29/11/2026): `excluirConta` copia as sessões e a auditoria com IP dos últimos 6 meses para
+  `registros_de_acesso_guardados` (e-mail cifrado, sem `userId`) ANTES de apagá-las, e a
+  varredura das gravações apaga cada linha em `apagar_em` (`server/registros-de-acesso.ts`).
+  Só sai dali por ordem judicial; nenhuma tela lê essa tabela.
 - **Segredos:** `JWT_SECRET` é obrigatória — o servidor se recusa a iniciar sem ela
   (`requireSecret()` em `server/_core/env.ts`, chamado ao carregar `server/sessao.ts`).
   `VAULT_ENCRYPTION_KEY` deve existir em produção, mas o código não a exige: sem ela,

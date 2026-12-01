@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "8c4bc450-319e-4f7b-a752-445832f15181",
+  "id": "3a627e8a-1d36-4d48-a396-dbc55386b15f",
   "prevId": "30a91d5c-8f4e-4de7-aeac-d271d5b7bb09",
   "tables": {
     "agenda_reunioes": {
@@ -9716,6 +9716,108 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
+    "registros_de_acesso_guardados": {
+      "name": "registros_de_acesso_guardados",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "conta_id": {
+          "name": "conta_id",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email_cifrado": {
+          "name": "email_cifrado",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "origem": {
+          "name": "origem",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "acao": {
+          "name": "acao",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "varchar(45)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ocorrido_em": {
+          "name": "ocorrido_em",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ultimo_uso_em": {
+          "name": "ultimo_uso_em",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "apagar_em": {
+          "name": "apagar_em",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "registros_de_acesso_apagar_em_idx": {
+          "name": "registros_de_acesso_apagar_em_idx",
+          "columns": [
+            "apagar_em"
+          ],
+          "isUnique": false
+        },
+        "registros_de_acesso_conta_idx": {
+          "name": "registros_de_acesso_conta_idx",
+          "columns": [
+            "conta_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "registros_de_acesso_guardados_id": {
+          "name": "registros_de_acesso_guardados_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
     "resumo_em_audio": {
       "name": "resumo_em_audio",
       "columns": {
@@ -10002,59 +10104,6 @@
       "compositePrimaryKeys": {
         "resumos_refeitos_id": {
           "name": "resumos_refeitos_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "saidas_da_conta": {
-      "name": "saidas_da_conta",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "motivo": {
-          "name": "motivo",
-          "type": "varchar(40)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "comentario": {
-          "name": "comentario",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "pedido_em": {
-          "name": "pedido_em",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "saidas_da_conta_pedido_em_idx": {
-          "name": "saidas_da_conta_pedido_em_idx",
-          "columns": [
-            "pedido_em"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "saidas_da_conta_id": {
-          "name": "saidas_da_conta_id",
           "columns": [
             "id"
           ]
@@ -11468,13 +11517,6 @@
           "autoincrement": false,
           "default": false
         },
-        "exclusao_pedida_em": {
-          "name": "exclusao_pedida_em",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "createdAt": {
           "name": "createdAt",
           "type": "timestamp",
@@ -11501,15 +11543,7 @@
           "default": "(now())"
         }
       },
-      "indexes": {
-        "users_exclusao_pedida_idx": {
-          "name": "users_exclusao_pedida_idx",
-          "columns": [
-            "exclusao_pedida_em"
-          ],
-          "isUnique": false
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "users_id": {
