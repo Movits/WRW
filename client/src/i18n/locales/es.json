@@ -2264,6 +2264,7 @@
       "stillRecording": "La grabación todavía está llegando. Espera a que termine para descargar el audio.",
       "tooMany": "Demasiados audios descargados en la última hora. Espera un poco e inténtalo de nuevo.",
       "busy": "El servidor está preparando otros audios ahora. Inténtalo de nuevo en unos minutos.",
+      "alreadyDownloading": "Ya tienes un audio preparándose o descargándose. Espera a que termine para descargar otro.",
       "unavailable": "La descarga del audio no está disponible en este momento. Inténtalo más tarde."
     },
     "youtube": {

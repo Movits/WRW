@@ -2264,6 +2264,7 @@
       "stillRecording": "Die Aufnahme kommt noch an. Warten Sie, bis sie fertig ist, um das Audio herunterzuladen.",
       "tooMany": "Zu viele Audiodateien in der letzten Stunde heruntergeladen. Warten Sie etwas und versuchen Sie es erneut.",
       "busy": "Der Server bereitet gerade andere Audiodateien vor. Versuchen Sie es in einigen Minuten erneut.",
+      "alreadyDownloading": "Für Sie wird bereits eine Audiodatei vorbereitet oder heruntergeladen. Warten Sie, bis sie fertig ist, bevor Sie eine weitere herunterladen.",
       "unavailable": "Das Herunterladen des Audios ist derzeit nicht verfügbar. Versuchen Sie es später erneut."
     },
     "youtube": {

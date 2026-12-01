@@ -513,7 +513,10 @@ sem ele).
   bucket e as converte com o ffmpeg da imagem (`server/conversao-do-audio.ts`), que roda
   sem as variáveis do servidor e, com o Node como root, como o usuário nobody (se o sistema
   recusar a troca, o ffmpeg não sobe e o download fica indisponível: como root, ele leria o
-  ambiente do servidor em `/proc/1/environ`).
+  ambiente do servidor em `/proc/1/environ`). Cada dona ocupa no máximo uma vaga do balcão
+  (preparar de novo troca a ficha que ela não usou; com a preparação ou o download em curso,
+  `AUDIO_JA_BAIXANDO`), e o download tem prazo total (`prazoTotalDoDownload`: o arquivo a
+  1 Mbit/s mais 10 min), além do de 5 min com a conexão parada.
 - **Retenção dos arquivos de reunião** (decisão do Roberto de 26/11/2026, com a Política
   revisada pela Cris): o áudio (partes e gravação inteira), o PDF da reunião de documento
   e as fotos e os desenhos do resumo NÃO vencem pelo tempo; ficam até a dona excluir a

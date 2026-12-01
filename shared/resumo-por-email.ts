@@ -20,8 +20,10 @@ export type EstadoDoResumoPorEmail = (typeof ESTADOS_DO_RESUMO_POR_EMAIL)[number
 
 /**
  * Os tetos (decisão vetável do Roberto). Contam e-mails, não pedidos, nas
- * últimas 24 horas, pelas linhas de resumo_por_email; o mandar de novo do que
- * não saiu não conta outra vez. Baixos de propósito: a Resend no plano grátis
+ * últimas 24 horas, pelas linhas de resumo_por_email: a linha que nasceu, saiu
+ * ou foi tentada na janela conta uma vez. O mandar de novo do que não saiu só
+ * entra no teto quando a linha não conta mais (vagasNosTetos, em
+ * server/resumo-por-email.ts). Baixos de propósito: a Resend no plano grátis
  * manda 100 e-mails por dia para a plataforma inteira, e o "Esqueci a senha"
  * sai pela mesma conta.
  */

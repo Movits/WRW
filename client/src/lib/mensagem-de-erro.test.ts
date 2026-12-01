@@ -336,6 +336,7 @@ describe("mensagemDaRecusaDoAudio — o código do servidor vira o aviso no idio
     ["PRECONDITION_FAILED", RECUSAS_DO_AUDIO.aindaGravando, "meetings.audioDownload.stillRecording", "The recording is still coming in. Wait for it to finish to download the audio."],
     ["TOO_MANY_REQUESTS", RECUSAS_DO_AUDIO.demais, "meetings.audioDownload.tooMany", "Too many audio files downloaded in the last hour. Wait a little and try again."],
     ["TOO_MANY_REQUESTS", RECUSAS_DO_AUDIO.ocupado, "meetings.audioDownload.busy", "The server is preparing other audio files right now. Try again in a few minutes."],
+    ["TOO_MANY_REQUESTS", RECUSAS_DO_AUDIO.jaBaixando, "meetings.audioDownload.alreadyDownloading", "You already have an audio file being prepared or downloaded. Wait for it to finish before downloading another."],
     ["INTERNAL_SERVER_ERROR", RECUSAS_DO_AUDIO.indisponivel, "meetings.audioDownload.unavailable", "Audio download is unavailable right now. Try again later."],
   ];
 

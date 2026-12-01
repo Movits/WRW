@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { auditLogs, meetingAttachments, meetingAudioSlices, meetingFolderMembers, meetingParticipants, meetingRecordings, meetings } from "../drizzle/schema";
+import { auditLogs, meetingAttachments, meetingAudioSlices, meetingFolderMembers, meetingParticipants, meetingRecordings, meetings, meetingSummaries } from "../drizzle/schema";
 import { exigirDb } from "./db";
 import { foraDaLixeira } from "./reuniao-visivel";
 import { ALLOWED_MEETING_AUDIO_TYPES, apagarDerivadosDaReuniaoJuntada, apagarDerivadosDoAlvoDaJuncao, MAX_MEETING_AUDIO_BYTES } from "./meeting-service";
@@ -429,6 +429,11 @@ export async function juntarReunioes(ownerId: string, idsPedidos: readonly strin
         .where(and(eq(meetingRecordings.ownerId, ownerId), inArray(meetingRecordings.id, sobras)));
     }
 
+    // Lido antes de apagar, para a auditoria: o envio automático do resumo por
+    // e-mail (resumo-por-email.ts) precisa saber se o refeito é o primeiro.
+    const [resumoDoAlvo] = await tx.select({ versao: meetingSummaries.version }).from(meetingSummaries)
+      .where(and(eq(meetingSummaries.meetingId, alvo.id), eq(meetingSummaries.ownerId, ownerId))).limit(1);
+    const alvoTinhaResumo = Number(resumoDoAlvo?.versao ?? 0) > 0;
     // Antes de trocar os nomes: as próximas ações do alvo se soltam com os nomes de antes.
     await apagarDerivadosDoAlvoDaJuncao(tx, ownerId, alvo.id);
     // Quem lia o alvo pela confirmação da dona deixa de ler, pelo mesmo motivo
@@ -478,7 +483,7 @@ export async function juntarReunioes(ownerId: string, idsPedidos: readonly strin
       details: {
         juntadas: fontes.map(fonte => fonte.id), partes: plano.esperadas, duracaoSegundos: plano.duracaoSegundos,
         retranscreve: plano.retranscreve, linkAbertoDesligado,
-        participacoesRemovidas: participacoesDoAlvo.length, saiuDaEquipe,
+        participacoesRemovidas: participacoesDoAlvo.length, saiuDaEquipe, alvoTinhaResumo,
         avisosDeGravacao: ids.map(id => {
           const linha = porId.get(id)!;
           return { id, consentAt: linha.consentAt === null ? null : Number(linha.consentAt), consentNoticeVersion: linha.consentNoticeVersion };
