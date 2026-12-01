@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { CircleAlert, Loader2, X } from "lucide-react";
 import type { AndamentoDaImportacao } from "@/hooks/useImportacaoEmPartes";
@@ -17,9 +18,16 @@ const parteDaVez = ({ enviadas, total }: { enviadas: number; total: number }) =>
  * garantida (`telaPodeApagar`: o iPhone, ou o navegador sem Wake Lock), o
  * aviso de manter o app aberto vira o de manter a tela acesa, porque o
  * aparelho bloqueado suspende a página e o envio para.
+ *
+ * Ao aparecer, o cartão vem para a parte visível da tela: quem chega pelo
+ * "Enviar arquivo" da lista abre o gravador no topo, e no celular o andamento
+ * e o Cancelar ficam abaixo do aviso, fora da vista.
  */
 export function ImportacaoEmAndamento({ andamento, aoCancelar, telaPodeApagar = false }: { andamento: Exclude<AndamentoDaImportacao, { fase: "parada" }>; aoCancelar: () => void; telaPodeApagar?: boolean }) {
   const { t } = useTranslation();
+  const cartao = useRef<HTMLDivElement | null>(null);
+  // Uma vez, ao aparecer: a cada parte enviada, tiraria a dona de onde ela rolou.
+  useEffect(() => { cartao.current?.scrollIntoView?.({ block: "center" }); }, []);
   const cancelando = andamento.fase === "cancelando";
   const porcento = andamento.fase === "lendo"
     ? (andamento.total > 0 ? Math.floor((andamento.lidos / andamento.total) * 100) : 0)
@@ -30,7 +38,7 @@ export function ImportacaoEmAndamento({ andamento, aoCancelar, telaPodeApagar = 
       ? andamento.tentandoDeNovo ? t("meetings.importRetrying", parteDaVez(andamento)) : t("meetings.importSending", parteDaVez(andamento))
       : t("meetings.importCanceling");
   return (
-    <div className="space-y-3 rounded-2xl border border-amber-300/25 bg-amber-300/5 p-4">
+    <div ref={cartao} className="space-y-3 rounded-2xl border border-amber-300/25 bg-amber-300/5 p-4">
       {/* me-2, e não mr-2: em árabe (RTL) o ícone fica à direita do texto, e a margem tem de acompanhá-lo. */}
       <p role="status" className="text-sm text-amber-100"><Loader2 className="inline animate-spin me-2" size={16}/>{texto}</p>
       {/* Sem o valor (cancelando), a barra fica indeterminada, como pede o ARIA. */}
