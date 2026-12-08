@@ -22,7 +22,8 @@ import { Link } from "wouter";
 // versão nova de termo pelo scripts/publicar-documento.mjs revoga aceites, e a
 // política não tem aceite próprio (o cadastro só aponta para ela).
 //
-// Mudou o que o código faz com um dado (prazo, fornecedor, região, escopo da
+// Desde 29/11/2026 a exclusão da conta tem 30 dias de arrependimento e pergunta
+// o motivo da saída (seção 8, "Exclusão da conta"). Mudou o que o código faz com um dado (prazo, fornecedor, região, escopo da
 // Google, quem vê o quê)? Mude a frase daqui na mesma PR e avise a Cris. Fica
 // em pt-BR fixo, como o resto da LegalPage: o documento jurídico só existe em
 // português (client/CLAUDE.md).
@@ -420,7 +421,8 @@ export function PoliticaDePrivacidade() {
         <Tabela
           colunas={["Dado", "Prazo"]}
           linhas={[
-            ["Conta e perfil", "Enquanto a conta existir; excluídos em até 30 dias após o encerramento"],
+            ["Conta e perfil", "Enquanto a conta existir; com a exclusão pedida, a conta é desativada por 30 dias e depois é apagada"],
+            ["Motivo da saída e comentário do pedido de exclusão", "Sem prazo, sem ligação com a conta"],
             ["Gravações, transcrições e resumos", "Até a organizadora apagar ou encerrar a conta"],
             ["Documentos de reunião e fotos e desenhos do resumo", "Até a organizadora os tirar, excluir a reunião ou encerrar a conta"],
             ["Reunião na lixeira", "30 dias; depois é apagada de vez"],
@@ -433,13 +435,19 @@ export function PoliticaDePrivacidade() {
         />
         <p id="exclusao">
           <strong className="text-white/80">Exclusão da conta.</strong> Você pede a exclusão pela
-          página do seu perfil. Ela apaga a conta e os dados ligados a ela: perfil, contatos,
+          página do seu perfil. A exclusão não é imediata: a conta é desativada na hora (some para as
+          outras pessoas e todas as sessões são encerradas) e é guardada por 30 dias. Se você
+          entrar de novo dentro desse prazo, o pedido é cancelado e a conta volta como estava.
+          Passados os 30 dias, a exclusão apaga a conta e os dados ligados a ela: perfil, contatos,
           reuniões com os áudios e as transcrições, perfil de voz, mensagens, oportunidades, salas
           de negociação, verificação de identidade e os aceites dos termos, e revoga a conexão com a
           Google Agenda. Ficam só: os registros de acesso pelo prazo do Marco Civil; o registro dos
           consentimentos e das revogações do perfil de voz (data, hora, versão e texto, sem a voz);
           quatro tipos de registro de auditoria (a leitura dos contatos Ouro, a tentativa de usar
-          uma sessão já encerrada e a lista e a consulta de reuniões pela administração); e as
+          uma sessão já encerrada e a lista e a consulta de reuniões pela administração); o motivo
+          da saída que você escolhe ao pedir a exclusão e o comentário opcional, guardados desde o
+          pedido sem ligação com a conta, para melhorar a plataforma (não escreva dados pessoais no
+          comentário); e as
           referências à sua conta em registros de outras pessoas (por exemplo, quem aprovou a
           oportunidade de outro membro), só com um número interno, sem nome nem e-mail. Duas
           exceções técnicas: o arquivo da foto de perfil e os arquivos dos documentos de

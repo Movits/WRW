@@ -138,6 +138,20 @@ describe("página pública de Privacidade", () => {
     expect(screen.getByText("Versão 1.0, vigente a partir de 30/11/2026.")).toBeInTheDocument();
   });
 
+  it("diz que a exclusão da conta espera 30 dias e que o motivo da saída fica sem a conta (29/11/2026)", () => {
+    // Desde 29/11/2026 pedir a exclusão desativa a conta e a guarda por 30 dias
+    // (server/exclusao-adiada.ts); entrar de novo cancela. O motivo vai a
+    // saidas_da_conta, sem a conta, e fica depois da exclusão.
+    render(<PrivacyPage />);
+
+    const texto = document.body.textContent ?? "";
+    expect(texto).toMatch(/A exclus[ãa]o n[ãa]o [ée] imediata/);
+    expect(texto).toMatch(/entrar de novo dentro desse prazo, o\s+pedido [ée] cancelado/);
+    expect(texto).toMatch(/Passados os 30 dias, a exclus[ãa]o apaga/);
+    expect(texto).toMatch(/motivo da sa[íi]da[^.]*sem liga[çc][ãa]o com a conta/);
+    expect(texto).not.toMatch(/Voc[êe] exclui a conta pela p[áa]gina/);
+  });
+
   it("tem as 12 seções da Política da Cris (26/11/2026)", () => {
     render(<PrivacyPage />);
 

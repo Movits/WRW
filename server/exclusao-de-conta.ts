@@ -70,6 +70,7 @@ import type { RevogacaoNaExclusao } from "./google-agenda";
 import { chaveDoStorageDaDona, CONCORRENCIA_DO_EXPURGO_DO_AUDIO } from "./storage";
 import { PREFIXO_DO_PERFIL_DE_VOZ } from "@shared/perfil-de-voz";
 import { comConcorrenciaLimitada } from "./concorrencia-limitada";
+import { guardarRegistrosDeAcesso } from "./registros-de-acesso";
 import {
   agendaReunioes, aiMatchSuggestions, entidadeMembros, pedidosPelaEntidade, entidades, importacaoDocumentosVistos, importacoesDeEntidade, auditLogs, chavesDeAcesso, contasGoogle, connections, consents, contactAssets, contactContexts,
   desafiosDeChaveDeAcesso, dispositivosDePush,
@@ -824,6 +825,12 @@ export async function excluirConta(
   // A revogação do consentimento ao perfil de voz (H3d), antes de a linha do
   // perfil sair no plano: o registro fica (regra 7 no topo).
   if (await registrarRevogacaoDaVoz(chaves.openId)) passos.push({ nome: "voice_profile_consents (revogação, INSERT)", linhas: 1 });
+
+  // Os registros de acesso dos últimos 6 meses (Marco Civil, art. 15) vão para
+  // a tabela própria ANTES de `sessions` e `audit_logs` saírem no plano. Se a
+  // cópia falhar, a exclusão para aqui, sem apagar nenhuma linha.
+  const registrosDeAcesso = await guardarRegistrosDeAcesso(db, { id: conta.id, email: chaves.email });
+  if (registrosDeAcesso > 0) passos.push({ nome: "registros_de_acesso_guardados (6 meses, INSERT)", linhas: registrosDeAcesso });
 
   for (const passo of PLANO_DE_EXCLUSAO) {
     const valores = valoresDaOrigem(chaves, passo.origem);

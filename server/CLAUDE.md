@@ -275,6 +275,20 @@ tentativa e é conferida antes de cada gravação (`antesDeGravar`).
 Consulta nova a `contact_assets` ou `contact_needs` leva a dona no WHERE (o índice é
 dona + contato).
 
+## Excluir a conta: 30 dias de arrependimento (28/11/2026)
+
+`conta.pedirExclusaoDaConta` (as três travas de `routers/conta.ts`: o e-mail digitado, a
+senha e a última administradora, mais o motivo de `MOTIVOS_DE_SAIDA`) só GRAVA O PEDIDO
+(`pedirExclusao`, `server/exclusao-adiada.ts`): `isActive = false`, `users.exclusao_pedida_em`,
+as sessões caem e o motivo vai a `saidas_da_conta`, sem a conta, numa transação. Nada sai.
+As três portas de entrada (senha em `auth.ts`, Google em `entrar-com-google.ts`, chave de
+acesso em `chaves-de-acesso.ts`) deixam passar a conta que `podeVoltar` e, conferida a
+credencial, `cancelarNaEntrada` a reativa (o prazo vai no WHERE; a conta desativada pela
+equipe, sem a marca, segue recusada). Vencidos os 30 dias, a varredura das gravações chama
+`excluirContasVencidas`, que toma a conta (marca 0) e roda `excluirConta`, a exclusão
+definitiva de sempre, com o `ACCOUNT_DELETED` de antes. Porta de entrada nova passa pelas
+duas funções. Saldo a sacar, quando existir, entra em `impedimentosDaSaida`.
+
 ## Acesso a dados: banco fora do ar é erro
 
 `server/db.ts` é a camada única (usuárias, oportunidades, Ouro, segurança, matches, rede
@@ -524,6 +538,11 @@ sem ele).
   `ARQUIVO_SEM_PRAZO`. Até 26/11 eram 30 dias desde o envio
   (`PRAZO_DOS_ARQUIVOS_ATE_26_11_MS`, que só lê o passado), e a passada do boot tira esse
   prazo das linhas antigas (`tirarOPrazoDosArquivosDeAntes`).
+- **Registros de acesso da conta excluída** (Marco Civil, art. 15; decisão do Roberto de
+  29/11/2026): `excluirConta` copia as sessões e a auditoria com IP dos últimos 6 meses para
+  `registros_de_acesso_guardados` (e-mail cifrado, sem `userId`) ANTES de apagá-las, e a
+  varredura das gravações apaga cada linha em `apagar_em` (`server/registros-de-acesso.ts`).
+  Só sai dali por ordem judicial; nenhuma tela lê essa tabela.
 - **Segredos:** `JWT_SECRET` é obrigatória — o servidor se recusa a iniciar sem ela
   (`requireSecret()` em `server/_core/env.ts`, chamado ao carregar `server/sessao.ts`).
   `VAULT_ENCRYPTION_KEY` deve existir em produção, mas o código não a exige: sem ela,

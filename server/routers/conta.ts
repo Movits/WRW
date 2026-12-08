@@ -1,5 +1,11 @@
 // A conta da própria dona: hoje só a exclusão.
 //
+// Desde 28/11/2026 (pedido do Roberto) a exclusão tem prazo de arrependimento:
+// o procedimento daqui GRAVA O PEDIDO (desativa a conta e a guarda por 30 dias,
+// com o "por que você está saindo"), e a exclusão definitiva roda no fim do
+// prazo, pela varredura (server/exclusao-adiada.ts). Entrar de novo dentro do
+// prazo desfaz o pedido. As três travas abaixo seguem valendo para o pedido.
+//
 // O cartão "Não existe caminho para excluir os dados de uma usuária" pedia o
 // caminho que faltava: até aqui a única forma de sair da plataforma era pedir
 // para alguém rodar SQL à mão no Aiven. O que este procedimento faz de
@@ -23,7 +29,6 @@
 // server/_core/limite-de-requisicoes.ts) não serve de nada aqui, porque este
 // endpoint responde "senha certa/errada" para quem já tem a sessão.
 
-import { createHash } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -34,9 +39,10 @@ import { exigirDb } from "../db";
 import { createAuditLog } from "../security";
 import { getRequestIp } from "../password-reset-security";
 import { auditLogs, users } from "../../drizzle/schema";
-import { excluirConta } from "../exclusao-de-conta";
+import { COMENTARIO_DE_SAIDA_MAX, MOTIVOS_DE_SAIDA } from "@shared/exclusao-de-conta";
+import { ACAO_EXCLUSAO, ACAO_PEDIDO, impedimentosDaSaida, pedirExclusao, RecusaDoPedido } from "../exclusao-adiada";
 
-export const ACAO_EXCLUSAO = "ACCOUNT_DELETED";
+export { ACAO_EXCLUSAO, ACAO_PEDIDO };
 export const ACAO_EXCLUSAO_RECUSADA = "ACCOUNT_DELETE_FAILED";
 export const LIMITE_DE_TENTATIVAS = 5;
 export const JANELA_DE_TENTATIVAS_MS = 15 * 60 * 1000;
@@ -51,85 +57,9 @@ export const PAPEIS_DE_GOVERNANCA = ["admin", "president", "gold"] as const;
  */
 export const PALAVRA_DE_CONFIRMACAO = "EXCLUIR";
 
-/**
- * Quantas entradas de arquivo cabem no registro de auditoria. Existe teto porque
- * `audit_logs.details` é uma coluna JSON numa linha só: uma conta com milhares
- * de mídias e um bucket fora do ar geraria um registro que o driver não grava —
- * e auditoria que falha em gravar é auditoria que não existe (`createAuditLog`
- * engole o erro de propósito, para a falha dela nunca derrubar a exclusão). O
- * teto é generoso para o caso real (um punhado de objetos) e a contagem
- * completa continua em `arquivosComFalha`.
- */
-export const TETO_DE_CHAVES_NA_AUDITORIA = 200;
-
-/**
- * A PASTA da chave: tudo menos o nome do arquivo. É a parte que o servidor monta
- * sozinho, só com ids — `deal-rooms/<sala>`, `sivc/<id>/<verificação>`,
- * `contexts/<openId>/<contexto>`, `contacts/<openId>`,
- * `meetings/<openId>/<reunião>` — e por isso é a parte que pode ser escrita.
- */
-export function pastaDaChave(chave: string): string {
-  const corte = chave.lastIndexOf("/");
-  return corte > 0 ? chave.slice(0, corte) : "(raiz do bucket)";
-}
-
-/**
- * A impressão digital da chave: o SHA-256 dela, cortado em 16 dígitos. Serve
- * para ACHAR o objeto sem escrever o nome dele — quem for limpar o bucket lista
- * a pasta, calcula o mesmo hash de cada chave que encontrar lá e apaga as que
- * baterem. Não é segredo, é identificação: duas chaves diferentes na mesma pasta
- * têm impressões diferentes, e é disso que o serviço precisa.
- */
-export function impressaoDaChave(chave: string): string {
-  return createHash("sha256").update(chave).digest("hex").slice(0, 16);
-}
-
-/**
- * O pedaço do registro de auditoria que diz O QUE ficou no bucket — pasta,
- * quantos objetos em cada uma e a impressão digital de cada chave. Nunca a chave
- * inteira.
- *
- * Duas revisões, duas correções. A primeira (15/09) mostrou que a contagem
- * sozinha não serve: contagem não apaga arquivo, e quem for limpar o bucket à
- * mão depois precisa saber ONDE está o objeto — nesse momento as linhas do banco
- * que apontavam para cada um já saíram junto com a conta. A segunda (o revisor,
- * no mesmo dia) mostrou que a lista de chaves cruas, que entrou como remédio,
- * carrega dado pessoal: o comentário anterior afirmava que a chave "não carrega
- * nome nem e-mail", e isso é FALSO para três dos cinco prefixos, porque o nome
- * do arquivo enviado vira parte da chave —
- * `deal-rooms/<sala>/<carimbo>-<nome do arquivo>` (routers/dealRoom.ts),
- * `sivc/<id>/<verificação>/<carimbo>-<nome do arquivo>` (routers/sivc.ts) e
- * `contexts/<openId>/<contexto>/<nome do arquivo>` (routers/contexts.ts).
- * "rg-ana-souza.jpg" diz o documento e a pessoa; um contrato anexado na sala diz
- * as duas partes. `audit_logs` é imutável por desenho e sobrevive à conta, então
- * gravar isso seria deixar dado pessoal da usuária no banco DEPOIS de ela pedir
- * a exclusão — exatamente o que esta rota existe para impedir.
- *
- * Pelo lado seguro, então: a pasta (só ids) fica escrita, o nome do arquivo vira
- * hash. O serviço continua possível — listar a pasta, hashear, comparar — e o
- * registro não vaza conteúdo. A chave inteira ainda existe no `console.error` do
- * processo (server/exclusao-de-conta.ts), que é log operacional de curta vida,
- * não registro permanente em banco.
- */
-export function chavesParaAuditoria(chaves: string[]): Record<string, unknown> {
-  if (!chaves.length) return {};
-  const porPasta = new Map<string, number>();
-  for (const chave of chaves) {
-    const pasta = pastaDaChave(chave);
-    porPasta.set(pasta, (porPasta.get(pasta) ?? 0) + 1);
-  }
-  const pastas: [string, number][] = [];
-  porPasta.forEach((arquivos, pasta) => pastas.push([pasta, arquivos]));
-  pastas.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  const pastasGravadas = pastas.slice(0, TETO_DE_CHAVES_NA_AUDITORIA);
-  const impressoes = chaves.slice(0, TETO_DE_CHAVES_NA_AUDITORIA).map(impressaoDaChave);
-  return {
-    pastasQueFicaramNoBucket: pastasGravadas.map(([pasta, arquivos]) => ({ pasta, arquivos })),
-    impressoesDasChaves: impressoes,
-    ...(pastas.length > pastasGravadas.length ? { pastasOmitidas: pastas.length - pastasGravadas.length } : {}),
-    ...(chaves.length > impressoes.length ? { chavesOmitidas: chaves.length - impressoes.length } : {}),
-  };
-}
+// O registro da exclusão definitiva saiu para server/exclusao-adiada.ts, que a
+// roda no fim do prazo; os nomes continuam exportados daqui para quem já os lia.
+export { TETO_DE_CHAVES_NA_AUDITORIA, pastaDaChave, impressaoDaChave, chavesParaAuditoria } from "../exclusao-adiada";
 
 export function confirmacaoEsperada(email: string | null | undefined): string {
   const limpo = (email ?? "").trim();
@@ -153,9 +83,10 @@ export const contaRouter = router({
       .where(and(
         inArray(users.role, [...PAPEIS_DE_GOVERNANCA]),
         // Conta desativada não governa nada: ela não entra (o
-        // `sdk.authenticateRequest` recusa conta inativa) e reativá-la exige um
-        // procedimento de admin. Sem este filtro, a última administradora ATIVA
-        // se apaga achando que deixou outra no lugar.
+        // `sdk.authenticateRequest` recusa conta inativa), e a que pediu a
+        // exclusão só volta se entrar de novo dentro dos 30 dias. Sem este
+        // filtro, a última administradora ATIVA sai achando que deixou outra
+        // no lugar.
         eq(users.isActive, true),
         sql`${users.id} <> ${ctx.user.id}`,
       ));
@@ -167,10 +98,17 @@ export const contaRouter = router({
     };
   }),
 
-  excluirMinhaConta: protectedProcedure
+  /**
+   * Pede a exclusão da conta. Nada sai na hora: a conta é desativada e guardada
+   * por 30 dias (server/exclusao-adiada.ts). As sessões caem, o cookie sai e a
+   * resposta diz o dia em que a exclusão definitiva acontece.
+   */
+  pedirExclusaoDaConta: protectedProcedure
     .input(z.object({
       senha: z.string().min(1).max(200),
       confirmacao: z.string().min(1).max(320),
+      motivo: z.enum(MOTIVOS_DE_SAIDA),
+      comentario: z.string().max(COMENTARIO_DE_SAIDA_MAX).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       const db = await exigirDb();
@@ -242,54 +180,31 @@ export const contaRouter = router({
         }
       }
 
-      const relatorio = await excluirConta(db, {
-        id: ctx.user.id,
-        openId: ctx.user.openId,
-        email: ctx.user.email,
-      });
+      // O que precisa ser resolvido antes de sair (hoje nada; um dia, o saldo a sacar).
+      const impedimentos = await impedimentosDaSaida(db, ctx.user);
+      if (impedimentos.length) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: impedimentos.join(" ") });
+      }
 
-      // O registro da exclusão nasce DEPOIS de apagar: o passo de `audit_logs`
-      // levaria embora uma linha escrita antes. `details` não guarda nome nem
-      // e-mail — contagens, nomes de tabela e, dos objetos que o bucket recusou
-      // apagar, a pasta e a impressão digital da chave, nunca a chave inteira
-      // (o porquê está em `chavesParaAuditoria`).
-      await createAuditLog({
-        userId: ctx.user.id,
-        action: ACAO_EXCLUSAO,
-        resource: "conta",
-        details: {
-          linhasApagadas: relatorio.linhasApagadas,
-          arquivosApagados: relatorio.arquivosApagados,
-          arquivosComFalha: relatorio.arquivosComFalha.length,
-          ...chavesParaAuditoria(relatorio.arquivosComFalha),
-          passos: relatorio.passos.map(passo => `${passo.nome}=${passo.linhas}`),
-          // A revogação do token da Google Agenda (H16b): "falhou" quer dizer que
-          // a Google não confirmou; a conexão saiu do banco assim mesmo.
-          googleAgenda: relatorio.googleAgenda,
-        },
-        ipAddress,
-        userAgent,
-        // Algo ficou fora do nosso alcance (objeto no bucket, token na Google):
-        // o registro diz "failure", sem esconder que a conta saiu.
-        status: relatorio.arquivosComFalha.length || relatorio.googleAgenda === "falhou" ? "failure" : "success",
-        riskLevel: "high",
-      });
+      let resultado: { excluiEm: number };
+      try {
+        resultado = await pedirExclusao(
+          db,
+          { id: ctx.user.id, openId: ctx.user.openId },
+          { motivo: input.motivo, comentario: input.comentario },
+          { ipAddress, userAgent },
+        );
+      } catch (erro) {
+        if (erro instanceof RecusaDoPedido) throw new TRPCError({ code: erro.codigoTrpc, message: erro.message });
+        throw erro;
+      }
 
-      // As sessões saíram no plano, então o JWT do navegador já não resolve;
+      // As sessões caíram no pedido, então o JWT do navegador já não resolve;
       // o cookie sai também para a próxima requisição não chegar como "sessão
       // inválida" e sim como visitante.
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
 
-      return {
-        sucesso: true as const,
-        linhasApagadas: relatorio.linhasApagadas,
-        arquivosApagados: relatorio.arquivosApagados,
-        arquivosComFalha: relatorio.arquivosComFalha.length,
-        // A Google não confirmou a revogação do token da agenda (H16b): a WRW
-        // esqueceu o token, mas a autorização pode seguir na conta Google da
-        // dona, e a tela diz como tirá-la.
-        googleNaoConfirmou: relatorio.googleAgenda === "falhou",
-      };
+      return { sucesso: true as const, excluiEm: resultado.excluiEm };
     }),
 });

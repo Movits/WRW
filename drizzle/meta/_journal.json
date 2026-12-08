@@ -267,6 +267,20 @@
       "when": 1795882252148,
       "tag": "0037_aviso-mei-e-sim-da-empresa",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "5",
+      "when": 1796047468399,
+      "tag": "0038_registros-de-acesso",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "5",
+      "when": 1796152200611,
+      "tag": "0039_exclusao-com-prazo",
+      "breakpoints": true
     }
   ]
 }
