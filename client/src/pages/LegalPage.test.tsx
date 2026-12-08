@@ -124,7 +124,7 @@ describe("página pública de Privacidade", () => {
   // Até 25/11/2026 a página dizia que a política "está sendo redigida". O Google
   // exige a política publicada para verificar o app (login com Google e Google
   // Agenda), e o Roberto decidiu publicar já o texto provisório, até a Cris
-  // mandar o definitivo.
+  // mandar o definitivo. Desde 29/11/2026 a base é o texto da Cris (26/11).
 
   it("não diz mais que a política está sendo redigida", () => {
     render(<PrivacyPage />);
@@ -132,10 +132,10 @@ describe("página pública de Privacidade", () => {
     expect(document.body.textContent ?? "").not.toMatch(/sendo redigida/i);
   });
 
-  it("diz no topo que é a versão provisória de 29/11/2026, em revisão jurídica", () => {
+  it("diz no topo a versão 1.0 e a data de vigência", () => {
     render(<PrivacyPage />);
 
-    expect(screen.getByText("Versão provisória de 29/11/2026, em revisão pela assessoria jurídica.")).toBeInTheDocument();
+    expect(screen.getByText("Versão 1.0, vigente a partir de 30/11/2026.")).toBeInTheDocument();
   });
 
   it("diz que a exclusão da conta espera 30 dias e que o motivo da saída fica sem a conta (29/11/2026)", () => {
@@ -152,53 +152,89 @@ describe("página pública de Privacidade", () => {
     expect(texto).not.toMatch(/Voc[êe] exclui a conta pela p[áa]gina/);
   });
 
-  it("tem as seções principais da política", () => {
+  it("tem as 12 seções da Política da Cris (26/11/2026)", () => {
     render(<PrivacyPage />);
 
     const secoes = screen.getAllByRole("heading", { level: 2 }).map(h => h.textContent ?? "");
     for (const esperada of [
-      /Quem trata os seus dados/,
-      /Encarregado/,
-      /Que dados tratamos/,
-      /Intelig[êe]ncia artificial/,
-      /compartilhados/,
+      /Quem somos e a quem esta Pol[íi]tica se aplica/,
+      /Quais dados tratamos/,
+      /Para que usamos os dados e com qual base legal/,
+      /Com quem compartilhamos/,
+      /intelig[êe]ncia artificial/,
       /Transfer[êe]ncia internacional/,
-      /administra[çc][ãa]o [àa]s grava[çc][õo]es/,
-      /Bases legais/,
-      /quanto tempo guardamos/,
       /Seguran[çc]a/,
-      /direitos/,
-      /Exclus[ãa]o da conta/,
+      /quanto tempo guardamos/,
+      /Seus direitos/,
       /Cookies/,
-      /Menores/,
       /Altera[çc][õo]es/,
+      /Lei aplic[áa]vel/,
     ]) {
       expect(secoes.some(s => esperada.test(s)), `falta a seção ${esperada}`).toBe(true);
     }
   });
 
-  it("nomeia a controladora e o canal do Encarregado que o Termo Geral traz", () => {
+  it("nomeia a controladora, a sede e o canal do Encarregado que o Termo Geral traz", () => {
     render(<PrivacyPage />);
 
     const texto = document.body.textContent ?? "";
-    expect(texto).toMatch(/GK Gest[ãa]o Administrativa e de Neg[óo]cios LTDA/);
+    expect(texto).toMatch(/GK Gest[ãa]o Administrativa e de Neg[óo]cios Ltda\./);
     expect(texto).toContain("62.982.808/0001-79");
+    expect(texto).toMatch(/Taguatinga Norte, Bras[íi]lia\/DF/);
     expect(texto).toContain("wrw@wrwglobal.org");
+    expect(texto).toMatch(/identidade do Encarregado ser[áa] divulgada/);
   });
 
-  it("diz os prazos que o código cumpre: áudio, documento, anexos e transcrição até a exclusão (26/11/2026)", () => {
+  it("não deixa nenhum campo da Cris entre colchetes sem preencher", () => {
+    // O modelo da Cris trazia [nome], [privacidade@dominio], [região contratada],
+    // [confirmar], [30], [data da publicação] e a frase sobre cookies de análise.
+    // "[X]" fica: é o nome da associação, que muda caso a caso.
+    render(<PrivacyPage />);
+
+    const texto = document.body.textContent ?? "";
+    expect(texto.replace(/\[X\]/g, "")).not.toMatch(/\[[^\]]*\]/);
+    expect(texto).not.toMatch(/privacidade@dominio/);
+  });
+
+  it("diz a região de cada fornecedor que o Roberto passou à Cris em 26/11/2026", () => {
+    render(<PrivacyPage />);
+
+    const linhas = screen.getAllByRole("row").map(r => r.textContent ?? "");
+    const regiaoDe = (fornecedor: string) => linhas.find(l => l.startsWith(fornecedor)) ?? "";
+    expect(regiaoDe("Render")).toMatch(/Estados Unidos$/);
+    expect(regiaoDe("Aiven")).toMatch(/Estados Unidos$/);
+    expect(regiaoDe("Backblaze B2")).toMatch(/Estados Unidos$/);
+    expect(regiaoDe("Resend")).toMatch(/Brasil \(S[ãa]o Paulo\)$/);
+    expect(regiaoDe("Daily")).toMatch(/Brasil \(S[ãa]o Paulo\)$/);
+  });
+
+  it("diz o que o código faz onde o texto da Cris dizia outra coisa", () => {
+    // Decisão do Roberto de 29/11/2026: corrigir o texto, não o código.
+    render(<PrivacyPage />);
+
+    const texto = document.body.textContent ?? "";
+    // A legenda ao vivo é do navegador e não vai ao Gemini.
+    expect(texto).toMatch(/legenda ao vivo n[ãa]o passa\s+pelo Gemini/i);
+    expect(texto).not.toMatch(/Gemini para gerar transcri[çc][ãa]o, legenda/);
+    // A Google Agenda não consulta a disponibilidade.
+    expect(texto).not.toMatch(/consultamos sua disponibilidade/);
+    // A amostra do perfil de voz sai na hora.
+    expect(texto).toMatch(/apagada dos nossos sistemas na hora/);
+    expect(texto).not.toMatch(/exclu[íi]da dos nossos sistemas em at[ée]/);
+  });
+
+  it("diz os prazos que o código cumpre: arquivos de reunião até a exclusão, lixeira de 30 dias", () => {
     // Até 26/11/2026 o áudio, o arquivo do documento e as fotos e os desenhos
     // do resumo eram apagados aos 30 dias; desde então ficam até a dona excluir
     // a reunião ou encerrar a conta. Só a lixeira segue com 30 dias.
     render(<PrivacyPage />);
 
+    const linhas = screen.getAllByRole("row").map(r => r.textContent ?? "");
+    expect(linhas).toContain("Gravações, transcrições e resumosAté a organizadora apagar ou encerrar a conta");
+    expect(linhas.some(l => /^Documentos de reuni[ãa]o e fotos e desenhos do resumoAt[ée] a organizadora os tirar/.test(l))).toBe(true);
+    expect(linhas).toContain("Reunião na lixeira30 dias; depois é apagada de vez");
     const texto = document.body.textContent ?? "";
-    expect(texto).toMatch(/[ÁA]udio das reuni[õo]es: at[ée] voc[êe] excluir a reuni[ãa]o ou encerrar a conta/);
-    expect(texto).toMatch(/Documentos de reuni[ãa]o[^.]*at[ée] voc[êe] excluir a reuni[ãa]o ou encerrar a conta/);
-    expect(texto).toMatch(/Fotos e desenhos do resumo: at[ée] voc[êe] os tirar/);
     expect(texto).not.toMatch(/(fica|ficam)[^.]*30 dias/i);
-    expect(texto).toMatch(/Reuni[ãa]o na lixeira: 30 dias/);
-    expect(texto).toMatch(/transcri[çc][ãa]o[^.]*at[ée] voc[êe] excluir a reuni[ãa]o/i);
     expect(texto).toContain("art. 33 da LGPD");
     expect(texto).toContain("art. 18 da LGPD");
   });
@@ -237,6 +273,7 @@ describe("página pública de Privacidade", () => {
 
     const texto = document.body.textContent ?? "";
     expect(texto).toMatch(/C[óo]pia do [áa]udio no seu aparelho/);
+    expect(texto).toMatch(/Uso Limitado \(Limited Use\)/);
     expect(texto).toMatch(/A conex[ãa]o tamb[ée]m pede o identificador e o e-mail/);
     expect(texto).toMatch(/sala de negocia[çc][ãa]o/);
   });
