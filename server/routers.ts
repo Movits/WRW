@@ -38,6 +38,7 @@ import { consultaDeReunioesRouter } from "./routers/consultaDeReunioes";
 import { perfilDeVozRouter } from "./routers/perfilDeVoz";
 import { pushNoCelularRouter } from "./routers/pushNoCelular";
 import { salaDeVideoRouter } from "./routers/salaDeVideo";
+import { criticasRouter } from "./routers/criticas";
 
 // ============================================================
 // ROUTER PRINCIPAL — cada área vive em server/routers/<área>.ts
@@ -101,6 +102,8 @@ export const appRouter = router({
   // A sala de vídeo da reunião (V1): abrir (Prata ou acima), a ficha da dona, das
   // participantes e dos visitantes, o link de visitante e o encerrar.
   salaDeVideo: salaDeVideoRouter,
+  // O "Mandar crítica" do menu: mandar é de toda conta; ler, só da staff.
+  criticas: criticasRouter,
 });
 
 export type AppRouter = typeof appRouter;

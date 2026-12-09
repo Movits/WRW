@@ -73,7 +73,7 @@ import { comConcorrenciaLimitada } from "./concorrencia-limitada";
 import { guardarRegistrosDeAcesso } from "./registros-de-acesso";
 import {
   agendaReunioes, aiMatchSuggestions, entidadeMembros, pedidosPelaEntidade, entidades, importacaoDocumentosVistos, importacoesDeEntidade, auditLogs, chavesDeAcesso, contasGoogle, connections, consents, contactAssets, contactContexts,
-  desafiosDeChaveDeAcesso, dispositivosDePush,
+  criticasDoApp, desafiosDeChaveDeAcesso, dispositivosDePush,
   contactNeeds, chavesDeCruzamento, filaDeCruzamento, contextMedia, contextParticipants, contexts, dealClosures, dealRoomDocuments,
   dealRoomMessages, dealRooms, directMessages, enrichmentMessages, enrichmentSessions,
   enrichmentSuggestions, goldAccessGrants, loginAttempts, matches, meetingAttachments, meetingAudioSlices, meetingContactSuggestions, meetingDocuments,
@@ -360,6 +360,8 @@ export const PLANO_DE_EXCLUSAO: PassoDeExclusao[] = [
   { tabela: desafiosDeChaveDeAcesso, coluna: desafiosDeChaveDeAcesso.userId, origem: "id" },
   // Os aparelhos do push no celular: o token do Expo e o idioma da tela.
   { tabela: dispositivosDePush, coluna: dispositivosDePush.userId, origem: "id" },
+  // As críticas ao app que a conta mandou pelo menu: o texto é dela.
+  { tabela: criticasDoApp, coluna: criticasDoApp.userId, origem: "id" },
   // A conta Google ligada para entrar (A8): o sub e o e-mail dela. Nenhum token
   // fica guardado, então não há o que revogar na Google.
   { tabela: contasGoogle, coluna: contasGoogle.userId, origem: "id" },

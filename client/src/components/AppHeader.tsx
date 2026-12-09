@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useTranslation } from "react-i18next";
 import {
   ArrowLeft, Briefcase, Brain, CalendarDays, ChevronDown, Crown, LogOut,
-  MapPin, Menu as MenuIcon, Mic, Network, ShieldCheck, Sparkles, Users,
+  MapPin, Menu as MenuIcon, MessageSquareWarning, Mic, Network, ShieldCheck, Sparkles, Users,
   Building2,
 } from "lucide-react";
 import {
@@ -15,6 +15,7 @@ import { ROTA_DA_AGENDA, ROTA_DAS_REUNIOES } from "@shared/rotas";
 import { BrandMark } from "@/components/BrandLogo";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useAvisoDeSairFalhou, useSairDaConta } from "@/components/SairDaConta";
+import { useMandarCritica } from "@/components/MandarCritica";
 import { rotasNaBarraDoApp } from "@/lib/barra-do-app";
 import { trpc } from "@/lib/trpc";
 import { TRPCClientError } from "@trpc/client";
@@ -141,6 +142,8 @@ export function GlobalMenu() {
   // Com gravação, envio ou áudio por enviar nesta aba, o Sair confirma antes
   // (components/SairDaConta.tsx); sem nada disso, sai direto, como antes.
   const sairDaConta = useSairDaConta(() => logoutMutation.mutate());
+  // O "Mandar crítica" (pedido da Glenda em 11/11/2026): de toda tela logada.
+  const mandarCritica = useMandarCritica();
   const itens = getMenuItems(t);
 
   return (
@@ -200,6 +203,19 @@ export function GlobalMenu() {
         )}
         <DropdownMenuSeparator className="bg-white/[0.07] my-2" />
         <DropdownMenuItem
+          onClick={mandarCritica.abrir}
+          className="rounded-xl px-3 py-2.5 cursor-pointer focus:bg-white/[0.07] focus:text-white data-[highlighted]:bg-white/[0.07]">
+          <span className="flex items-center gap-3 w-full">
+            <span className="w-9 h-9 rounded-lg bg-white/[0.05] border border-white/[0.06] flex items-center justify-center shrink-0">
+              <MessageSquareWarning className="w-4 h-4 text-[#efcba8]" />
+            </span>
+            <span className="flex flex-col min-w-0">
+              <span className="text-sm font-medium text-white leading-tight">{t("mandarCritica.menu")}</span>
+              <span className="text-[11px] text-white/35 leading-tight truncate">{t("mandarCritica.menuDesc")}</span>
+            </span>
+          </span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
           onClick={sairDaConta.pedirSaida}
           className="rounded-xl px-3 py-2.5 cursor-pointer text-white/50 focus:bg-red-500/10 focus:text-red-300 data-[highlighted]:bg-red-500/10 data-[highlighted]:text-red-300">
           <span className="flex items-center gap-3 w-full">
@@ -212,6 +228,7 @@ export function GlobalMenu() {
       </DropdownMenuContent>
       {/* Fora do DropdownMenuContent, que desmonta quando o menu fecha ao clicar em Sair. */}
       {sairDaConta.dialogo}
+      {mandarCritica.dialogo}
     </DropdownMenu>
   );
 }

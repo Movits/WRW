@@ -3425,6 +3425,23 @@
       "smartNetworkDesc": "Meetings, contacts and opportunities in your network"
     }
   },
+  "mandarCritica": {
+    "menu": "Send feedback",
+    "menuDesc": "Tell us what didn't work or could be better",
+    "titulo": "Send feedback",
+    "intro": "Tell us what didn't work, what was confusing or what could be better. Your feedback reaches the administration with the screen you are on, your device and the date.",
+    "campo": "Your feedback",
+    "placeholder": "E.g.: on the recording screen, the pause button doesn't show on my phone.",
+    "contador": "{{n}} of {{max}} characters",
+    "cancelar": "Cancel",
+    "mandar": "Send",
+    "mandando": "Sending…",
+    "recebidoTitulo": "Received",
+    "recebidoTexto": "Your feedback reached the administration. Thank you for helping us improve the platform.",
+    "fechar": "Close",
+    "muitas": "Too much feedback in a row. Wait a few minutes and try again.",
+    "erro": "Your feedback could not be sent. Try again."
+  },
   "contaGoogle": {
     "continue": "Continue with Google",
     "or": "or",

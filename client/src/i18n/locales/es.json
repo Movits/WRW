@@ -3425,6 +3425,23 @@
       "smartNetworkDesc": "Reuniones, contactos y oportunidades de tu red"
     }
   },
+  "mandarCritica": {
+    "menu": "Enviar una crítica",
+    "menuDesc": "Cuéntanos qué no funcionó o qué puede mejorar",
+    "titulo": "Enviar una crítica",
+    "intro": "Cuéntanos qué no funcionó, qué te confundió o qué puede mejorar. La crítica llega a la administración con la pantalla en la que estás, el dispositivo y la fecha.",
+    "campo": "Tu crítica",
+    "placeholder": "Ej.: en la pantalla de grabar, el botón de pausa no aparece en el móvil.",
+    "contador": "{{n}} de {{max}} caracteres",
+    "cancelar": "Cancelar",
+    "mandar": "Enviar",
+    "mandando": "Enviando…",
+    "recebidoTitulo": "Recibido",
+    "recebidoTexto": "Tu crítica llegó a la administración. Gracias por ayudar a mejorar la plataforma.",
+    "fechar": "Cerrar",
+    "muitas": "Demasiadas críticas seguidas. Espera unos minutos e inténtalo de nuevo.",
+    "erro": "No se pudo enviar la crítica. Inténtalo de nuevo."
+  },
   "contaGoogle": {
     "continue": "Continuar con Google",
     "or": "o",

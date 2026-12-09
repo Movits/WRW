@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import {
   Shield, Users, Star, CheckCircle, XCircle, Clock,
   AlertTriangle, BarChart3, Crown, UserCheck, Globe,
-  FileText, ChevronRight, Search, Award, Lock, Share2, Link2, Mic
+  FileText, ChevronRight, Search, Award, Lock, Share2, Link2, Mic, MessageSquareWarning
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,8 +20,9 @@ import {
 } from "@/components/ui/dialog";
 import { ConexoesRegistradasDaPlataforma } from "@/components/ConexoesRegistradasDaPlataforma";
 import { ConsultaDeReunioesDaPlataforma } from "@/components/ConsultaDeReunioesDaPlataforma";
+import { CriticasDoAppDaPlataforma } from "@/components/CriticasDoAppDaPlataforma";
 
-type Tab = "overview" | "gold" | "leaders" | "opportunities" | "compliance" | "conexoes" | "reunioes" | "distribuicao";
+type Tab = "overview" | "gold" | "leaders" | "opportunities" | "compliance" | "conexoes" | "reunioes" | "criticas" | "distribuicao";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 // A busca vai ao SERVIDOR (LIKE em nome e e-mail), com 300 ms de espera para
@@ -1350,6 +1351,10 @@ export default function PresidentPanel() {
           // A consulta das reuniões gravadas (R1a): só a staff, com motivo e
           // auditoria (plataformaProcedure em routers/_procedures.ts).
           { id: "reunioes" as const, label: "Reuniões", icon: Mic },
+          // O "Mandar crítica" do menu (pedido da Glenda em 11/11/2026): o que
+          // as contas mandaram, com a tela, o aparelho e a data. Só a staff
+          // (plataformaProcedure em routers/criticas.ts).
+          { id: "criticas" as const, label: "Críticas", icon: MessageSquareWarning },
         ]
       : []),
     abaDistribuicao,
@@ -1435,6 +1440,7 @@ export default function PresidentPanel() {
         {abaAtiva === "compliance" && <ComplianceTab />}
         {abaAtiva === "conexoes" && <ConexoesRegistradasDaPlataforma />}
         {abaAtiva === "reunioes" && <ConsultaDeReunioesDaPlataforma />}
+        {abaAtiva === "criticas" && <CriticasDoAppDaPlataforma />}
         {abaAtiva === "distribuicao" && <DistribuicaoTab podeGerir={ehOuro} souDistribuidor={souDistribuidor} />}
       </div>
     </div>

@@ -99,6 +99,28 @@ export const saidasDaConta = mysqlTable("saidas_da_conta", {
 }));
 
 // ============================================================
+// CRÍTICAS AO APP (o "Mandar crítica" do menu, pedido da Glenda em 11/11/2026)
+// ============================================================
+// Uma linha por crítica. Quem mandou fica (`userId`) para a administração poder
+// responder; a exclusão da conta apaga as críticas dela. A tela é só o caminho
+// (shared/criticas-do-app.ts tira a consulta e o que parece token); o aparelho
+// sai do User-Agent no servidor. A aba "Críticas" do Painel Ouro lê, só para a
+// staff (plataformaProcedure).
+export const criticasDoApp = mysqlTable("criticas_do_app", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  texto: text("texto").notNull(),
+  tela: varchar("tela", { length: 200 }).notNull(),
+  // "iphone", "android" ou "computador" (APARELHOS_DA_CRITICA).
+  aparelho: varchar("aparelho", { length: 20 }).notNull(),
+  criadaEm: bigint("criada_em", { mode: "number" }).notNull(),
+}, (table) => ({
+  criadaEmIdx: index("criticas_do_app_criada_em_idx").on(table.criadaEm, table.id),
+  userIdx: index("criticas_do_app_user_idx").on(table.userId),
+}));
+export type CriticaDoApp = typeof criticasDoApp.$inferSelect;
+
+// ============================================================
 // PERFIL PROFISSIONAL DO USUÁRIO
 // ============================================================
 export const userProfiles = mysqlTable("user_profiles", {

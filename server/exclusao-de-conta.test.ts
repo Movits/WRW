@@ -135,7 +135,9 @@ describe("A) toda coluna de usuária do schema tem destino declarado na exclusã
     // 104: os 101 da main (sala de vídeo e push), mais os 3 da N4b (chaves_de_cruzamento.owner_id,
     // fila_de_cruzamento.owner_id e fila_de_cruzamento.user_id).
     // 105: mais o aceite do aviso de gravação na conta (recording_notice_acceptances.owner_id).
-    expect(PARES).toHaveLength(105);
+    // 106: mais as críticas ao app do menu (criticas_do_app.userId).
+    expect(PARES).toHaveLength(106);
+    expect(PARES).toContainEqual({ tabela: "criticas_do_app", coluna: "userId" });
     expect(PARES).toContainEqual({ tabela: "fila_de_cruzamento", coluna: "user_id" });
     expect(PARES).toContainEqual({ tabela: "meeting_rooms", coluna: "owner_id" });
     expect(PARES).toContainEqual({ tabela: "meeting_room_presences", coluna: "owner_id" });

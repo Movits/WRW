@@ -3425,6 +3425,23 @@
       "smartNetworkDesc": "您人脉中的会议、联系人与机会"
     }
   },
+  "mandarCritica": {
+    "menu": "发送反馈",
+    "menuDesc": "告诉我们哪里出了问题或可以改进",
+    "titulo": "发送反馈",
+    "intro": "告诉我们哪里出了问题、哪里让人困惑或哪里可以改进。反馈会连同您所在的页面、设备和日期一起发送给管理团队。",
+    "campo": "您的反馈",
+    "placeholder": "例如：在录音页面，手机上看不到暂停按钮。",
+    "contador": "{{n}} / {{max}} 个字符",
+    "cancelar": "取消",
+    "mandar": "发送",
+    "mandando": "正在发送…",
+    "recebidoTitulo": "已收到",
+    "recebidoTexto": "您的反馈已送达管理团队。感谢您帮助我们改进平台。",
+    "fechar": "关闭",
+    "muitas": "连续反馈过多。请等几分钟后再试。",
+    "erro": "无法发送反馈。请重试。"
+  },
   "contaGoogle": {
     "continue": "使用 Google 继续",
     "or": "或",

@@ -651,7 +651,9 @@ describe("limpeza, direção B: tabela nova com coluna de usuária (owner_id, us
     // 104: os 101 da main (sala de vídeo e push), mais os 3 da N4b (chaves_de_cruzamento.owner_id,
     // fila_de_cruzamento.owner_id e fila_de_cruzamento.user_id).
     // 105: mais o aceite do aviso de gravação na conta (recording_notice_acceptances.owner_id).
-    expect(paresDeUsuariaNoSchema).toHaveLength(105);
+    // 106: mais as críticas ao app do menu (criticas_do_app.userId).
+    expect(paresDeUsuariaNoSchema).toHaveLength(106);
+    expect(paresDeUsuariaNoSchema).toContainEqual({ tabela: "criticas_do_app", coluna: "userId" });
     expect(paresDeUsuariaNoSchema).toContainEqual({ tabela: "fila_de_cruzamento", coluna: "user_id" });
     expect(paresDeUsuariaNoSchema).toContainEqual({ tabela: "meeting_rooms", coluna: "owner_id" });
     expect(paresDeUsuariaNoSchema).toContainEqual({ tabela: "meeting_room_presences", coluna: "owner_id" });
