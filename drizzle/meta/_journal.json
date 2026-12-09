@@ -281,6 +281,13 @@
       "when": 1796152200611,
       "tag": "0039_exclusao-com-prazo",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "5",
+      "when": 1796818165756,
+      "tag": "0040_criticas-do-app",
+      "breakpoints": true
     }
   ]
 }

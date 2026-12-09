@@ -192,6 +192,9 @@ export const PLANO_DE_LIMPEZA = [
   // Os aparelhos do push no celular. O exame não usa o app, então o DELETE não
   // encontra nada.
   { tabela: "dispositivos_de_push", coluna: "userId", chave: "id", acao: "apagar" },
+  // As críticas ao app mandadas pelo menu. O exame não manda crítica, então o
+  // DELETE não encontra nada.
+  { tabela: "criticas_do_app", coluna: "userId", chave: "id", acao: "apagar" },
   // A conta Google ligada para entrar (A8). O exame não entra com o Google.
   { tabela: "contas_google", coluna: "userId", chave: "id", acao: "apagar" },
   { tabela: "trusted_devices", coluna: "userId", chave: "id", acao: "apagar" },

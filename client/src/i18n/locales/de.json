@@ -3425,6 +3425,23 @@
       "smartNetworkDesc": "Meetings, Kontakte und Chancen in Ihrem Netzwerk"
     }
   },
+  "mandarCritica": {
+    "menu": "Kritik senden",
+    "menuDesc": "Sagen Sie uns, was nicht funktioniert hat oder besser sein kann",
+    "titulo": "Kritik senden",
+    "intro": "Sagen Sie uns, was nicht funktioniert hat, was verwirrend war oder was besser sein kann. Ihre Kritik erreicht die Verwaltung mit dem Bildschirm, auf dem Sie sind, dem Gerät und dem Datum.",
+    "campo": "Ihre Kritik",
+    "placeholder": "Z. B.: Auf dem Aufnahmebildschirm erscheint die Pausentaste auf dem Handy nicht.",
+    "contador": "{{n}} von {{max}} Zeichen",
+    "cancelar": "Abbrechen",
+    "mandar": "Senden",
+    "mandando": "Wird gesendet…",
+    "recebidoTitulo": "Erhalten",
+    "recebidoTexto": "Ihre Kritik ist bei der Verwaltung angekommen. Danke, dass Sie helfen, die Plattform zu verbessern.",
+    "fechar": "Schließen",
+    "muitas": "Zu viele Kritiken hintereinander. Warten Sie ein paar Minuten und versuchen Sie es erneut.",
+    "erro": "Die Kritik konnte nicht gesendet werden. Versuchen Sie es erneut."
+  },
   "contaGoogle": {
     "continue": "Weiter mit Google",
     "or": "oder",

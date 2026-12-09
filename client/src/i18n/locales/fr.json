@@ -3425,6 +3425,23 @@
       "smartNetworkDesc": "Réunions, contacts et opportunités de votre réseau"
     }
   },
+  "mandarCritica": {
+    "menu": "Envoyer un avis",
+    "menuDesc": "Dites-nous ce qui n'a pas marché ou ce qui peut être amélioré",
+    "titulo": "Envoyer un avis",
+    "intro": "Dites-nous ce qui n'a pas marché, ce qui vous a semblé confus ou ce qui peut être amélioré. Votre avis arrive à l'administration avec l'écran où vous êtes, l'appareil et la date.",
+    "campo": "Votre avis",
+    "placeholder": "Ex. : sur l'écran d'enregistrement, le bouton pause n'apparaît pas sur mon téléphone.",
+    "contador": "{{n}} sur {{max}} caractères",
+    "cancelar": "Annuler",
+    "mandar": "Envoyer",
+    "mandando": "Envoi…",
+    "recebidoTitulo": "Reçu",
+    "recebidoTexto": "Votre avis est arrivé à l'administration. Merci de nous aider à améliorer la plateforme.",
+    "fechar": "Fermer",
+    "muitas": "Trop d'avis d'affilée. Patientez quelques minutes et réessayez.",
+    "erro": "Impossible d'envoyer votre avis. Réessayez."
+  },
   "contaGoogle": {
     "continue": "Continuer avec Google",
     "or": "ou",
