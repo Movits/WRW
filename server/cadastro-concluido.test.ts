@@ -95,7 +95,7 @@ describe("a regra", () => {
   });
 
   it("libera o que o cadastro precisa: ler o perfil, concluir, aceitar o termo, revisar texto, excluir a conta", () => {
-    for (const caminho of ["profile.get", "profile.completeOnboarding", "consent.status", "consent.accept", "assistenteTexto.revisar", "conta.excluirMinhaConta"]) {
+    for (const caminho of ["profile.get", "profile.completeOnboarding", "consent.status", "consent.accept", "assistenteTexto.revisar", "conta.pedirExclusaoDaConta"]) {
       expect(() => exigirCadastroConcluido(conta(false), caminho)).not.toThrow();
     }
   });

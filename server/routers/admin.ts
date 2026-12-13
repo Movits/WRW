@@ -102,7 +102,10 @@ export const adminRouter = router({
     .input(z.object({ userId: z.number(), isActive: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       const db = await exigirDb();
-      await db.update(users).set({ isActive: input.isActive }).where(eq(users.id, input.userId));
+      // A decisão da equipe vence o pedido de exclusão (server/exclusao-adiada.ts):
+      // a marca sai nos dois sentidos. Desativada, a conta não volta entrando de
+      // novo; reativada, a varredura não a exclui num bloqueio posterior.
+      await db.update(users).set({ isActive: input.isActive, exclusaoPedidaEm: null }).where(eq(users.id, input.userId));
       // Desativar derruba as sessões. Só a conta inativa não bastava: as linhas
       // em sessions seguiam ativas, e ao reativar a conta qualquer sessão usada
       // nos últimos 90 dias (server/duracao-da-sessao.ts) voltava a valer —

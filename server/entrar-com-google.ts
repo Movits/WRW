@@ -13,6 +13,7 @@ import { descreverErroDeBanco, ehErroDeBancoIndisponivel } from "./banco-indispo
 import { exigirDb } from "./db";
 import { decryptData, encryptData, checkLoginRateLimit, invalidateSession, linhasAlcancadas, recordLoginAttempt } from "./security";
 import { abrirSessao, type SessaoAberta } from "./sessao";
+import { cancelarNaEntrada, podeVoltar } from "./exclusao-adiada";
 
 /**
  * Entrar com a conta Google (A8 da auditoria, HN-80 do HiNoter). Apple fica para
@@ -282,9 +283,10 @@ const COLUNAS_DA_CONTA = {
   email: users.email,
   role: users.role,
   isActive: users.isActive,
+  exclusaoPedidaEm: users.exclusaoPedidaEm,
   onboardingCompleted: users.onboardingCompleted,
 };
-type ContaDaEntrada = Pick<User, "id" | "openId" | "name" | "email" | "role" | "isActive" | "onboardingCompleted">;
+type ContaDaEntrada = Pick<User, "id" | "openId" | "name" | "email" | "role" | "isActive" | "exclusaoPedidaEm" | "onboardingCompleted">;
 
 export type ResultadoDaEntrada =
   | { ok: true; token: string; expiresAt: Date; usuaria: Pick<User, "id" | "name" | "onboardingCompleted">; contaNova: boolean }
@@ -376,7 +378,9 @@ async function entrarNaConta(
     const limite = await checkLoginRateLimit(identificador, pedido.rede);
     if (!limite.allowed) return { ok: false, resultado: "muitas-tentativas" };
   }
-  if (!conta.isActive) return { ok: false, resultado: "desativada" };
+  // A conta desativada só pelo pedido de exclusão, dentro dos 30 dias, entra, e
+  // a entrada desfaz o pedido na transação abaixo (server/exclusao-adiada.ts).
+  if (!conta.isActive && !podeVoltar(conta)) return { ok: false, resultado: "desativada" };
 
   let sessao: SessaoAberta;
   try {
@@ -391,7 +395,7 @@ async function entrarNaConta(
     await db.transaction(async tx => {
       const [agoraNaConta] = await tx.select({ isActive: users.isActive }).from(users).where(eq(users.id, conta.id)).limit(1);
       if (!agoraNaConta) { recusa = "erro"; throw new Error("conta sumiu"); }
-      if (!agoraNaConta.isActive) { recusa = "desativada"; throw new Error("conta desativada"); }
+      if (!agoraNaConta.isActive && !(await cancelarNaEntrada(tx, conta.id, agora))) { recusa = "desativada"; throw new Error("conta desativada"); }
       const uso = await tx.update(contasGoogle).set({ ultimoUsoEm: agora })
         .where(and(eq(contasGoogle.id, idDoVinculo), eq(contasGoogle.userId, conta.id), eq(contasGoogle.googleSub, sub)));
       if (linhasAlcancadas(uso) !== 1) { recusa = "erro"; throw new Error("o vínculo saiu no meio da entrada"); }
