@@ -241,7 +241,7 @@ describe("Reuniões — o MP3 enviado em partes (H9a)", () => {
     // O título não é pedido antes de gravar (gravar com um toque).
     expect(screen.queryByPlaceholderText(PLACEHOLDER_DO_TITULO)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Iniciar gravação/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Enviar arquivo de áudio/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Enviar áudio ou vídeo/ })).not.toBeInTheDocument();
     await subir();
     expect(await screen.findByText("Enviando o arquivo: parte 2 de 3")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Andamento do envio do arquivo" })).toHaveAttribute("aria-valuenow", "33");
@@ -283,7 +283,7 @@ describe("Reuniões — o MP3 enviado em partes (H9a)", () => {
     expect(encerrarGravacao()).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe("/gravar");
     await waitFor(() => expect(screen.getByRole("checkbox")).not.toBeDisabled());
-    expect(screen.getByRole("button", { name: /Enviar arquivo de áudio/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Enviar áudio ou vídeo/ })).toBeInTheDocument();
     await waitFor(() => expect(sessaoOcupada()).toBe(false));
   });
 
@@ -361,7 +361,7 @@ describe("Reuniões — o MP3 enviado em partes (H9a)", () => {
     const aceitar = vi.spyOn(duble.utils.client.meetings.aceitarAvisoDeGravacao, "mutate");
     abrir();
     fireEvent.change(document.querySelector<HTMLInputElement>("input[type='file']")!, { target: { files: [arquivoMp3()] } });
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Marque a caixa de autorização antes de enviar o áudio."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Marque a caixa de autorização antes de enviar o arquivo."));
     expect(duble.cortar).not.toHaveBeenCalled();
     expect(aceitar).not.toHaveBeenCalled();
     enviar(arquivoMp3());
@@ -375,7 +375,7 @@ describe("Reuniões — o MP3 enviado em partes (H9a)", () => {
   it("o arquivo sem a autorização marcada é recusado antes do corte, sem reunião nem formulário travado", async () => {
     abrir();
     fireEvent.change(document.querySelector<HTMLInputElement>("input[type='file']")!, { target: { files: [arquivoMp3()] } });
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Marque a caixa de autorização antes de enviar o áudio."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Marque a caixa de autorização antes de enviar o arquivo."));
     expect(duble.cortar).not.toHaveBeenCalled();
     expect(iniciarGravacao()).not.toHaveBeenCalled();
     expect(screen.getByRole("checkbox")).not.toBeDisabled();
@@ -674,7 +674,7 @@ describe("Reuniões — o MP3 em partes quando algo falha no meio (revisão do p
     pagina.unmount();
     abrir();
     expect(await screen.findByText("Enviando o arquivo: parte 1 de 3")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Enviar arquivo de áudio/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Enviar áudio ou vídeo/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Iniciar gravação/ })).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox")).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /Cancelar envio/ }));
@@ -684,7 +684,7 @@ describe("Reuniões — o MP3 em partes quando algo falha no meio (revisão do p
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Envio cancelado. Nada deste arquivo ficou na Marquesa Global Match."));
     expect(duble.enviarParte).toHaveBeenCalledTimes(1);
     expect(iniciarGravacao()).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.getByRole("button", { name: /Enviar arquivo de áudio/ })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: /Enviar áudio ou vídeo/ })).toBeInTheDocument());
   });
 });
 
@@ -738,5 +738,122 @@ describe("Reuniões — o recuo do corte pela rota das partes (G14, parte 2)", (
       cleanup();
       await act(async () => { await i18n.changeLanguage("pt-BR"); });
     }
+  });
+});
+
+/**
+ * O "Enviar arquivo" da lista (27/11/2026): a janela está em
+ * components/EnviarArquivo.test.tsx. Aqui, o que a página faz com o arquivo: o
+ * mesmo envio em partes, no gravador, sem herdar nada de uma ida anterior a ele
+ * (as três rotas de Reuniões são a mesma instância da página).
+ */
+describe("Reuniões — Enviar arquivo, a partir da lista", () => {
+  function escolherNaLista(idioma?: string) {
+    fireEvent.click(screen.getByRole("button", { name: "Enviar arquivo" }));
+    if (idioma) fireEvent.change(screen.getByLabelText("Idioma falado no arquivo"), { target: { value: idioma } });
+    fireEvent.change(screen.getByTestId("entrada-do-arquivo"), { target: { files: [arquivoMp3()] } });
+    fireEvent.click(screen.getByRole("checkbox"));
+  }
+  const ir = (caminho: string) => act(async () => { window.history.pushState(null, "", caminho); });
+
+  it("fica antes do vídeo do YouTube e da Nova reunião", () => {
+    abrir("/meetings");
+    const enviarArquivo = screen.getByRole("button", { name: "Enviar arquivo" });
+    const youtube = screen.getByRole("button", { name: "Resumir vídeo do YouTube" });
+    const nova = screen.getByRole("button", { name: "Nova reunião" });
+    expect(enviarArquivo.compareDocumentPosition(youtube) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(youtube.compareDocumentPosition(nova) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("registra o aceite, vai ao gravador com o andamento e o Cancelar, usa o idioma escolhido, e o fim leva ao detalhe", async () => {
+    const aceitar = vi.spyOn(duble.utils.client.meetings.aceitarAvisoDeGravacao, "mutate");
+    const subir = partesPresas();
+    abrir("/meetings");
+    escolherNaLista("es");
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    expect(window.location.pathname).toBe("/gravar");
+    expect(await screen.findByText("Enviando o arquivo: parte 1 de 3")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Cancelar envio/ })).toBeEnabled();
+    expect(aceitar).toHaveBeenCalledTimes(1);
+    expect(iniciarGravacao()).toHaveBeenCalledWith(expect.objectContaining({ title: TITULO_PADRAO, language: "es", origem: "arquivo" }));
+    expect(screen.getByLabelText("Idioma da reunião")).toHaveValue("es");
+    await subir();
+    await subir();
+    await subir();
+    await waitFor(() => expect(window.location.pathname).toBe(`/meetings/${VINICOLA}`));
+    expect(iniciarGravacao()).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(sessaoOcupada()).toBe(false));
+    aceitar.mockRestore();
+  });
+
+  it("não herda da ida anterior ao gravador a reunião da agenda, o título dela nem o pedido do resumo", async () => {
+    abrir(`/gravar?agendada=${AGENDADA}`);
+    await act(async () => { await Promise.resolve(); });
+    // A faixa da agenda carregou (o título dela já vale), e há um pedido do resumo escolhido.
+    expect(screen.getByRole("note")).toHaveTextContent(/20/);
+    fireEvent.click(screen.getByText("Resumo desta reunião", { exact: false }));
+    fireEvent.click(screen.getByRole("radio", { name: "Detalhado" }));
+    fireEvent.click(screen.getByRole("button", { name: /Voltar/ }));
+    expect(window.location.pathname).toBe("/meetings");
+    escolherNaLista();
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    await waitFor(() => expect(window.location.pathname).toBe(`/meetings/${VINICOLA}`));
+    expect(iniciarGravacao()).toHaveBeenCalledWith(expect.objectContaining({ title: TITULO_PADRAO }));
+    expect(duble.utils.client.agenda.ligarGravacao.mutate).not.toHaveBeenCalled();
+    expect(duble.utils.client.meetings.definirPedidoDoResumo.mutate).not.toHaveBeenCalled();
+  });
+
+  it("enquanto o aceite é registrado, o gravador fica travado: nem outro arquivo nem uma gravação começam", async () => {
+    let responder = () => {};
+    const aceitar = vi.spyOn(duble.utils.client.meetings.aceitarAvisoDeGravacao, "mutate")
+      .mockImplementation(() => new Promise(resolver => { responder = () => resolver({ versao: "2026-11-26", aceitoEm: 1 }); }));
+    const subir = partesPresas();
+    abrir("/meetings");
+    escolherNaLista();
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    expect(screen.getByRole("button", { name: /Iniciar gravação/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Enviar áudio ou vídeo/ })).toBeDisabled();
+    expect(screen.getByRole("checkbox")).toBeChecked();
+    // O arquivo que chegar ao campo mesmo assim (o seletor já aberto) não entra.
+    fireEvent.change(document.querySelector<HTMLInputElement>("input[type='file']")!, { target: { files: [arquivoMp3("outro.mp3")] } });
+    await act(async () => { responder(); });
+    expect(await screen.findByText("Enviando o arquivo: parte 1 de 3")).toBeInTheDocument();
+    expect(aceitar).toHaveBeenCalledTimes(1);
+    expect(iniciarGravacao()).toHaveBeenCalledTimes(1);
+    await subir();
+    await subir();
+    await subir();
+    await waitFor(() => expect(sessaoOcupada()).toBe(false));
+    aceitar.mockRestore();
+  });
+
+  it("se o aceite não pôde ser registrado, nada é enviado, e o gravador volta livre para tentar de novo", async () => {
+    const aceitar = vi.spyOn(duble.utils.client.meetings.aceitarAvisoDeGravacao, "mutate").mockRejectedValue(new TypeError("Failed to fetch"));
+    abrir("/meetings");
+    escolherNaLista();
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    expect(duble.cortar).not.toHaveBeenCalled();
+    expect(iniciarGravacao()).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Enviar áudio ou vídeo/ })).toBeEnabled());
+    expect(sessaoOcupada()).toBe(false);
+    aceitar.mockRestore();
+  });
+
+  it("com um arquivo em envio, o botão da lista leva de volta ao andamento, sem começar outro", async () => {
+    const subir = partesPresas();
+    abrir("/meetings");
+    escolherNaLista();
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    expect(await screen.findByText("Enviando o arquivo: parte 1 de 3")).toBeInTheDocument();
+    await ir("/meetings");
+    fireEvent.click(await screen.findByRole("button", { name: "Acompanhar envio" }));
+    expect(window.location.pathname).toBe("/gravar");
+    expect(screen.getByText("Enviando o arquivo: parte 1 de 3")).toBeInTheDocument();
+    expect(iniciarGravacao()).toHaveBeenCalledTimes(1);
+    await subir();
+    await subir();
+    await subir();
+    await waitFor(() => expect(sessaoOcupada()).toBe(false));
   });
 });

@@ -33,7 +33,7 @@ function montar(amb: AmbienteDoNavegador, { oculta = false } = {}) {
     <div>
       <div>
         <button type="button">Iniciar gravação</button>
-        <button type="button">Enviar arquivo de áudio</button>
+        <button type="button">Enviar áudio ou vídeo</button>
       </div>
       <DicaDeInstalacao ambiente={amb} oculta={oculta} />
     </div>
@@ -178,7 +178,7 @@ describe("Dica de instalação — o caminho de cada aparelho", () => {
       <div>
         <div>
           <button type="button">Iniciar gravação</button>
-          <button type="button">Enviar arquivo de áudio</button>
+          <button type="button">Enviar áudio ou vídeo</button>
         </div>
         <DicaDeInstalacao ambiente={ambiente(UA.android)} />
       </div>
@@ -202,7 +202,7 @@ describe("Dica de instalação — o pedido do navegador (Chrome, Edge, Samsung 
     });
     expect(prompt).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(dica()).not.toBeInTheDocument());
-    expect(screen.getByRole("button", { name: "Enviar arquivo de áudio" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Enviar áudio ou vídeo" })).toHaveFocus();
   });
 
   it("enquanto o pedido do navegador está aberto, o botão fica, desabilitado, sem voltar aos passos", async () => {
@@ -310,7 +310,7 @@ describe("Dica de instalação — fechar", () => {
     montar(ambiente(UA.iphone, { maxTouchPoints: 5 }));
     fireEvent.click(screen.getByRole("button", { name: "Fechar a dica de instalação" }));
     expect(dica()).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Enviar arquivo de áudio" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Enviar áudio ou vídeo" })).toHaveFocus();
     expect(localStorage.getItem(CHAVE_DA_DICA)).toBe("fechada");
     cleanup();
     montar(ambiente(UA.iphone, { maxTouchPoints: 5 }));

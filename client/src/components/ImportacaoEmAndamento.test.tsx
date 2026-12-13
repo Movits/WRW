@@ -12,6 +12,21 @@ afterEach(async () => {
 const barra = () => screen.getByRole("progressbar", { name: "Andamento do envio do arquivo" });
 
 describe("ImportacaoEmAndamento", () => {
+  it("vem para a parte visível da tela ao aparecer, e só então: as partes seguintes não mexem na rolagem", () => {
+    // O jsdom não tem scrollIntoView.
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
+    try {
+      const { rerender } = render(<ImportacaoEmAndamento andamento={{ fase: "lendo", lidos: 1, total: 3 }} aoCancelar={vi.fn()}/>);
+      expect(rolar).toHaveBeenCalledTimes(1);
+      expect((rolar.mock.contexts[0] as Element).contains(barra())).toBe(true);
+      rerender(<ImportacaoEmAndamento andamento={{ fase: "enviando", enviadas: 1, total: 2 }} aoCancelar={vi.fn()}/>);
+      expect(rolar).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
   it("lendo: a porcentagem dos bytes lidos, no texto e na barra", () => {
     render(<ImportacaoEmAndamento andamento={{ fase: "lendo", lidos: 1, total: 3 }} aoCancelar={vi.fn()}/>);
     expect(screen.getByRole("status")).toHaveTextContent("Lendo o arquivo… 33%");

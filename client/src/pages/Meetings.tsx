@@ -70,6 +70,7 @@ import { TituloSugerido } from "@/components/TituloSugerido";
 import { MENSAGEM_AVISO_DE_GRAVACAO_NAO_ACEITO, VERSAO_VIGENTE_DO_AVISO_DE_GRAVACAO } from "@shared/aviso-de-gravacao";
 import { NomearReuniao, tituloPadraoDaGravacao } from "@/components/NomearReuniao";
 import { erroDoYoutubeSeRepete, idDoVideoDaReuniao, linkDoYoutubeNoSegundo, VIDEOS_DO_YOUTUBE_POR_DIA } from "@shared/youtube";
+import { EnviarArquivo } from "@/components/EnviarArquivo";
 import { ResumoDoYoutube } from "@/components/ResumoDoYoutube";
 import { ListaDeReunioes } from "@/components/ListaDeReunioes";
 import { avisoDaRecusaDaLixeira, ehReuniaoNaLixeira, LixeiraDeReunioes, restaurarComAviso, ReuniaoNaLixeira } from "@/components/LixeiraDeReunioes";
@@ -685,6 +686,22 @@ export default function Meetings() {
     return importarArquivo(file);
   }
 
+  /**
+   * O "Enviar arquivo" da lista (EnviarArquivo), que já conferiu a caixa do
+   * aviso: a tela vai ao gravador, onde ficam o andamento e o Cancelar, e o fim
+   * leva ao detalhe. A lista é a mesma instância do gravador, e o que sobrou de
+   * uma ida anterior a ele (o título da reunião da agenda, o pedido do resumo)
+   * não apareceu na janela: sai da tela e não vale para este arquivo.
+   */
+  function enviarDaLista(file: File) {
+    if (iniciandoAgora.current) return;
+    setTitle("");
+    setPedidoDoResumo(null);
+    if (!avisoJaAceito) setConsent(true);
+    navigate(ROTA_GRAVAR);
+    void importarArquivo(file, { daLista: true });
+  }
+
   // O arquivo em partes (H9a, H9b e H9c). Por que todo arquivo, e não só o que
   // passa dos 10 min: a escolha não depende de uma duração que o navegador
   // estima (no MP3 de bitrate variável sem o quadro Xing ela é um palpite, e o
@@ -703,11 +720,18 @@ export default function Meetings() {
   // em MP3 quando o Gemini não lista o codec. Maior que isso, recebe o aviso
   // do formato, que é o motivo de verdade. Até a G14, parte 2, ele ia pelo
   // envio único (meetings.submitRecording), que saiu.
-  async function importarArquivo(file: File) {
+  //
+  // `daLista`: o arquivo escolhido na lista (enviarDaLista) não leva a reunião
+  // da agenda, o título nem o pedido do resumo que estiverem no gravador.
+  async function importarArquivo(file: File, { daLista = false }: { daLista?: boolean } = {}) {
+    // Um início por vez, como no Iniciar: o registro do aceite é um pedido ao
+    // servidor, e até ele voltar a tela ainda não mostra o andamento. O ref
+    // barra o segundo toque, e o estado trava o formulário.
+    if (iniciandoAgora.current) return;
     // A reunião da agenda do clique; se a faixa ainda carregava, a que carregar
     // enquanto o arquivo é lido, se for a do ?agendada do clique.
-    const agendaNoClique = agendaNaTela.current;
-    const agendadaNoClique = agendada;
+    const agendaNoClique = daLista ? null : agendaNaTela.current;
+    const agendadaNoClique = daLista ? null : agendada;
     // Os avisos que ficam até ser fechados falam do envio anterior.
     toast.dismiss(ID_DO_AVISO_DA_PARTE_RECUSADA);
     toast.dismiss(ID_DO_AVISO_SEM_COPIA);
@@ -715,11 +739,17 @@ export default function Meetings() {
     toast.dismiss(ID_DO_AVISO_FIM_PENDENTE);
     // Como no envio de arquivo: a sessão fica ocupada do clique ao fim.
     const liberarEnvio = ocupar("enviando");
-    const titulo = tituloDaReuniaoQueNasce();
+    const titulo = daLista ? tituloPadraoDaGravacao(t, i18n.resolvedLanguage ?? i18n.language) : tituloDaReuniaoQueNasce();
     tituloDaGravacao.current = titulo;
+    iniciandoAgora.current = true;
+    setIniciando(true);
     try {
       // O aceite do aviso na conta, na primeira vez, antes de a reunião nascer.
-      if (!(await garantirAvisoAceito())) return;
+      // Aceito, a importação começa em seguida, e é ela que trava a tela.
+      const aceito = await garantirAvisoAceito();
+      iniciandoAgora.current = false;
+      setIniciando(false);
+      if (!aceito) return;
       const resultado = await importacao.importar(
         file,
         { title: titulo, language: idiomaFalado, consentNoticeVersion: VERSAO_VIGENTE_DO_AVISO_DE_GRAVACAO },
@@ -727,7 +757,7 @@ export default function Meetings() {
         // escolhido antes de enviar (H4e), como na gravação.
         meetingId => {
           ligarAAgenda(agendaNoClique ?? agendaQueCarregou(agendadaNoClique), meetingId);
-          mandarPedidoDoResumo(meetingId);
+          if (!daLista) mandarPedidoDoResumo(meetingId);
         },
         recusa => recuoDoCorte(file, recusa),
       );
@@ -838,11 +868,17 @@ export default function Meetings() {
   ) : (
     <main className="min-h-screen text-white px-4 py-8 md:px-8 bg-transparent">
       <div className="max-w-6xl mx-auto">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+        <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 mb-8">
           {/* No app das lojas, só o título: o selo e o subtítulo explicam o produto, e isso fica no site. */}
           <div><SoNoNavegador><p className="text-amber-300 text-sm font-semibold tracking-wide">{t("meetings.privateSecureBadge")}</p></SoNoNavegador><h1 className="text-3xl md:text-4xl font-bold mt-1">{t("meetings.heroTitle")}</h1><SoNoNavegador><p className="text-white/55 mt-2 max-w-2xl">{t("meetings.heroSubtitle")}</p></SoNoNavegador></div>
-          {/* O vídeo do YouTube (H13) ao lado da reunião nova; no celular, um embaixo do outro. */}
-          <div className="flex flex-col-reverse gap-3 sm:flex-row">
+          {/* O arquivo e o vídeo do YouTube (H13) ao lado da reunião nova; no celular, um embaixo do outro.
+              Os três só cabem ao lado do título na tela larga (xl): antes dela ficam abaixo dele, e passam
+              para a linha de baixo se não couberem (o alemão é o mais comprido). */}
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap xl:shrink-0">
+            <EnviarArquivo aceitos={ACEITOS_EM_PARTES} horasMax={HORAS_DA_GRAVACAO_EM_PARTES}
+              idioma={idiomaFalado} aoMudarIdioma={setIdiomaFalado} avisoJaAceito={avisoJaAceito}
+              enviando={importacao.andamento.fase !== "parada"} desligado={iniciando || gravadorOcupado}
+              aoEnviar={enviarDaLista} aoVerAndamento={() => navigate(ROTA_GRAVAR)}/>
             <ResumoDoYoutube/>
             <button onClick={() => navigate(ROTA_GRAVAR)} className="inline-flex justify-center items-center gap-2 rounded-xl bg-[#c98f70] text-[#1a120c] font-bold px-5 py-3 hover:bg-[#efcba8]"><Plus size={18}/> {t("meetings.newMeetingButton")}</button>
           </div>

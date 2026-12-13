@@ -220,7 +220,7 @@ describe("Reuniões — a URL escolhe a tela", () => {
   });
 
   // O foco vai ao último botão antes da dica, logo acima dela. Desde a H12 é o
-  // "Resumir um PDF ou fotos de um texto", que fica abaixo do "Enviar arquivo de áudio".
+  // "Resumir um PDF ou fotos de um texto", que fica abaixo do "Enviar áudio ou vídeo".
   it("fechar a dica de instalação no gravador devolve o foco ao último botão antes dela, o 'Resumir um PDF ou fotos de um texto'", () => {
     abrirEm("/gravar");
     fireEvent.click(screen.getByRole("button", { name: "Fechar a dica de instalação" }));
@@ -542,7 +542,7 @@ describe("Reuniões — gravação em curso", () => {
     // transcritas (G15a) também é uma seção, acima da dica.
     const secaoDaDica = () => Array.from(document.querySelectorAll<HTMLElement>("section[aria-labelledby]")).find(secao => secao.textContent?.includes("Instale a Marquesa Global Match como app"));
     expect(dica()).toBeInTheDocument();
-    const enviar = screen.getByRole("button", { name: /Enviar arquivo de áudio/ });
+    const enviar = screen.getByRole("button", { name: /Enviar áudio ou vídeo/ });
     expect(enviar.compareDocumentPosition(dica()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await comecarAGravar();
     // Gravando: fora do leitor de tela e do teclado, mas no mesmo lugar. No
