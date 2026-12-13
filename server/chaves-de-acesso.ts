@@ -29,6 +29,7 @@ import { exigirDb } from "./db";
 import { ehColisaoDeChave } from "./network-codigo-anonimo";
 import { checkLoginRateLimit, invalidateSession, linhasAlcancadas, recordLoginAttempt } from "./security";
 import { abrirSessao, type SessaoAberta } from "./sessao";
+import { cancelarNaEntrada, podeVoltar } from "./exclusao-adiada";
 
 // ─── As chaves de acesso (passkeys, WebAuthn) ─────────────────
 // A6 do desenho do gravador (docs/arquitetura/gravador-de-reunioes.md, "Passkeys"):
@@ -708,6 +709,7 @@ export async function entrarComChave(
       email: users.email,
       role: users.role,
       isActive: users.isActive,
+      exclusaoPedidaEm: users.exclusaoPedidaEm,
       onboardingCompleted: users.onboardingCompleted,
     })
     .from(users)
@@ -723,7 +725,9 @@ export async function entrarComChave(
     const limite = await checkLoginRateLimit(identificador, pedido.rede);
     if (!limite.allowed) throw erroDaChave("TOO_MANY_REQUESTS", ERRO_DA_CHAVE_DE_ACESSO.muitasTentativas);
   }
-  if (!conta.isActive) throw erroDaChave("FORBIDDEN", ERRO_DA_CHAVE_DE_ACESSO.contaDesativada);
+  // A conta desativada só pelo pedido de exclusão, dentro dos 30 dias, entra, e
+  // a entrada desfaz o pedido na transação abaixo (server/exclusao-adiada.ts).
+  if (!conta.isActive && !podeVoltar(conta)) throw erroDaChave("FORBIDDEN", ERRO_DA_CHAVE_DE_ACESSO.contaDesativada);
 
   const recusar = async (motivo: unknown): Promise<TRPCError> => {
     registrarRecusa("entrada", conta.id, motivo);
@@ -777,7 +781,7 @@ export async function entrarComChave(
     await db.transaction(async tx => {
       const [agora] = await tx.select({ isActive: users.isActive }).from(users).where(eq(users.id, conta.id)).limit(1);
       if (!agora) throw erroDaChave("UNAUTHORIZED", ERRO_DA_CHAVE_DE_ACESSO.desconhecida);
-      if (!agora.isActive) throw erroDaChave("FORBIDDEN", ERRO_DA_CHAVE_DE_ACESSO.contaDesativada);
+      if (!agora.isActive && !(await cancelarNaEntrada(tx, conta.id))) throw erroDaChave("FORBIDDEN", ERRO_DA_CHAVE_DE_ACESSO.contaDesativada);
       // O contador só anda: zero fica zero (as chaves sincronizadas não contam),
       // e o que não for maior que o gravado não alcança a linha.
       const uso = await tx

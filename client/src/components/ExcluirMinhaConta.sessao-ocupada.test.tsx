@@ -17,7 +17,7 @@ import { ExcluirMinhaConta } from "./ExcluirMinhaConta";
  * rodando como o do React Query (onSuccess ou onError).
  */
 
-type ResultadoDaExclusao = { sucesso: true; linhasApagadas: number; arquivosApagados: number; arquivosComFalha: number };
+type ResultadoDaExclusao = { sucesso: true; excluiEm: number };
 type OpcoesDaExclusao = { onSuccess: (resultado: ResultadoDaExclusao) => void; onError: (erro: Error) => void };
 
 const duble = vi.hoisted(() => ({
@@ -35,12 +35,12 @@ vi.mock("@/lib/trpc", () => ({
       requisitosDaExclusao: {
         useQuery: () => ({ data: { confirmacaoEsperada: "dona@exemplo.com", temSenha: true, ultimaAdministradora: false } }),
       },
-      excluirMinhaConta: {
+      pedirExclusaoDaConta: {
         // O resultado tem a forma do que o servidor devolve (server/routers/conta.ts).
         useMutation: (opcoes: OpcoesDaExclusao) => ({
           mutate: () => duble.desfecho === "falha"
             ? opcoes.onError(new Error("Senha incorreta."))
-            : opcoes.onSuccess({ sucesso: true, linhasApagadas: 31, arquivosApagados: 2, arquivosComFalha: 0 }),
+            : opcoes.onSuccess({ sucesso: true, excluiEm: Date.UTC(2026, 11, 28, 12) }),
           isPending: false,
         }),
       },
@@ -76,9 +76,11 @@ afterEach(() => {
 
 function excluirAConta() {
   fireEvent.click(screen.getByRole("button", { name: /Excluir minha conta/i }));
+  fireEvent.click(screen.getByLabelText(/Não uso mais a plataforma/i));
+  fireEvent.click(screen.getByRole("button", { name: /^Continuar$/i }));
   fireEvent.change(screen.getByLabelText(/digite:/i), { target: { value: "dona@exemplo.com" } });
   fireEvent.change(screen.getByLabelText(/Sua senha/i), { target: { value: "minha-senha" } });
-  fireEvent.click(screen.getByRole("button", { name: /Excluir definitivamente/i }));
+  fireEvent.click(screen.getByRole("button", { name: /Pedir a exclusão/i }));
 }
 
 describe("Excluir minha conta — a sessão ocupada sai com a conta", () => {
@@ -92,6 +94,8 @@ describe("Excluir minha conta — a sessão ocupada sai com a conta", () => {
 
     expect(duble.setData).toHaveBeenCalledWith(undefined, null);
     expect(duble.navegou).toEqual(["/"]);
+    // O aviso diz o dia em que a conta sai de vez e como desistir.
+    expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/será excluída em .*2026.*entrar de novo/), expect.anything());
     expect(sessaoOcupada()).toBe(false);
     expect(fecharAba()).toBe(false);
     // O fim do envio, que chega depois, não reabre nada.

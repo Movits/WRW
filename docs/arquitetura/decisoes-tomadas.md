@@ -940,7 +940,41 @@ gravado não se renomeia" no CLAUDE.md da raiz).
 - **Custo aceito:** o bucket do Backblaze B2 passa a crescer sem limite (63,9 MB e 79
   arquivos em 26/11; o plano grátis vai até 10 GB).
 
+## 28/11/2026 — excluir a conta tem 30 dias de arrependimento
+
+- **Quem:** Roberto, 28/11, no chat em que testava o gravador: a exclusão confirmada era
+  imediata, e um engano levava todos os contatos e reuniões sem volta. Pediu o prazo dos 30
+  dias da lixeira das reuniões e um "por que você está saindo" com retorno ao time. Mudança
+  rápida, sem esperar a Cris: ela é avisada depois e revisa a Política de Privacidade.
+- **O quê:** pedir a exclusão (o mesmo e-mail digitado e a senha de antes, depois do motivo)
+  desativa a conta na hora (some de toda consulta de terceiros e a sessão cai) e a guarda
+  por 30 dias. Entrar de novo dentro do prazo, por senha, Google ou chave de acesso, desfaz o
+  pedido e deixa um aviso no sino. Vencido o prazo, a varredura das gravações roda a
+  exclusão definitiva de sempre (`server/exclusao-de-conta.ts`). O motivo (lista fechada) e
+  o comentário opcional vão a `saidas_da_conta`, sem a conta. O Termo Geral (19.3) já
+  permite manter os dados por até 90 dias depois do encerramento.
+- **Como:** `users.exclusao_pedida_em` (migração 0039) e `server/exclusao-adiada.ts`. O
+  saldo na plataforma ainda não existe; quando existir, "saque antes de sair" entra em
+  `impedimentosDaSaida`, que o pedido já consulta.
+
 ---
+
+## 30/11/2026 — os registros de acesso da conta excluída ficam 6 meses
+
+Quem: Roberto, em 29/11, ao pôr no site a Política de Privacidade da Cris (PR #287). A
+Política dela diz que os registros de acesso ficam "no mínimo 6 meses" (Marco Civil da
+Internet, Lei 12.965/2014, art. 15), e a exclusão da conta apagava `sessions` e
+`audit_logs` na hora. Entre mudar o texto e mudar o código, ele escolheu o código.
+
+O quê: antes do plano de exclusão, `excluirConta` copia as sessões e as linhas de
+auditoria com IP dos últimos 6 meses para `registros_de_acesso_guardados`, com o e-mail
+cifrado pela chave do cofre (sem ele, o número de uma conta apagada não leva a ninguém).
+A varredura das gravações apaga cada linha em `apagar_em`, 184 dias depois do último
+momento do acesso (o maior período de 6 meses do calendário). Enquanto a conta existe,
+nada mudou: as duas tabelas de origem não são apagadas por ninguém.
+
+Onde: `server/registros-de-acesso.ts`, `server/exclusao-de-conta.ts`,
+`server/varredura-de-gravacoes.ts`, migração 0038.
 
 ## Lições sem data registrada
 
