@@ -23,9 +23,17 @@ type TabelaComId = MySqlTable & { id: AnyMySqlColumn };
  * com `id IN (...)`; com um DELETE por linha, entrou 3 em 3.
  *
  * Aqui os ids saem de uma leitura sem trava, e cada DELETE vai pela chave de
- * UMA linha: trava só ela. Não é `id IN (...)`: com a lista cobrindo quase a
- * tabela toda, o otimizador também prefere varrê-la (20 ids numa tabela de 20
- * linhas: plano "ALL"). Devolve quantas apagou.
+ * UMA linha: trava só ela, primeiro na chave e depois nos índices da tabela.
+ * Não é `id IN (...)`: com a lista cobrindo quase a tabela toda, o otimizador
+ * também prefere varrê-la (20 ids numa tabela de 20 linhas: plano "ALL").
+ * Devolve quantas apagou.
+ *
+ * Isso não livra a limpeza do deadlock com quem trava a MESMA linha na ordem
+ * oposta (o índice, depois a chave): um UPDATE ou DELETE do produto por faixa
+ * de índice, que alcança a linha vizinha, de outra dona. Foi o que se
+ * reproduziu em 01/12/2026 com apagarPendenciasDaReuniao. ER_LOCK_DEADLOCK
+ * aqui pede procurar o outro lado, que pode atingir usuárias: não há nova
+ * tentativa, de propósito, porque ela o esconderia.
  */
 export async function apagarPelaChave(banco: Banco, tabela: TabelaComId, onde: SQL | undefined): Promise<number> {
   const linhas = await banco.select({ id: tabela.id }).from(tabela).where(onde);

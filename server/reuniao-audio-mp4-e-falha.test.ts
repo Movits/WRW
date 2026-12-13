@@ -46,7 +46,8 @@ const renderizar = (condicao?: SQL): Predicado => {
   return { sql, params };
 };
 const escopos: Predicado[] = [];
-const leituras: Array<{ tabela: unknown } & Predicado> = [];
+// `trava`: a pedida na leitura (`.for("update")`); ausente na leitura comum.
+const leituras: Array<{ tabela: unknown; trava?: string } & Predicado> = [];
 // `noDuplicado`: o set do onDuplicateKeyUpdate, como o Drizzle o monta para o
 // banco; ausente no insert que não o usa.
 const insercoes: Array<{ tabela: unknown; valores: Record<string, unknown>[]; noDuplicado?: Predicado }> = [];
@@ -60,6 +61,11 @@ const REUNIAO_DA_DONA_COM_FICHA = (ficha: unknown) => ({
   params: ["reuniao-1", "dona-1", "processing", ficha],
 });
 const derivadaDaReuniaoDaDona = (tabela: string) => ({ sql: `(\`${tabela}\`.\`meeting_id\` = ? and \`${tabela}\`.\`owner_id\` = ?)`, params: ["reuniao-1", "dona-1"] });
+// A pendência da reunião sai pela chave, com a reunião e a dona repetidas no WHERE.
+const PENDENCIA_DA_REUNIAO = {
+  sql: "(`network_sugestoes`.`id` = ? and (`network_sugestoes`.`meeting_id` = ? and `network_sugestoes`.`owner_id` = ?))",
+  params: ["pendencia-1", "reuniao-1", "dona-1"],
+};
 const reuniao = { id: "reuniao-1", ownerId: "dona-1", consentGranted: true, status: "recording", updatedAt: 1_000 };
 // A linha viva da reunião: todo UPDATE aceito em `meetings` é aplicado nela, e
 // a releitura devolve o status e o updated_at que a execução gravou.
@@ -82,15 +88,22 @@ vi.mock("./db", () => ({
   getDb: async () => null,
   exigirDb: async () => ({
     select: () => ({ from: (tabela: unknown) => ({ where: (condicao?: SQL) => {
-      leituras.push({ tabela, ...renderizar(condicao) });
+      const leitura: (typeof leituras)[number] = { tabela, ...renderizar(condicao) };
+      leituras.push(leitura);
       // A gravação que a execução inseriu é a que a compensação lê para tirar
-      // o arquivo do bucket (as outras tabelas voltam vazias).
+      // o arquivo do bucket, e a pendência é a que ela apaga pela chave (as
+      // outras tabelas voltam vazias).
       const linhas = tabela === schema.meetings
         ? (reunioesPorLeitura.shift() ?? [{ ...reuniaoNoBanco }])
         : tabela === schema.meetingRecordings
           ? insercoes.filter(operacao => operacao.tabela === schema.meetingRecordings).flatMap(operacao => operacao.valores)
-          : [];
-      return { limit: async () => linhas, then: (resolver: (valor: unknown) => unknown) => resolver(linhas) };
+          : tabela === schema.networkSugestoes ? [{ id: "pendencia-1" }] : [];
+      const consulta = {
+        limit: async () => linhas,
+        for: (trava: string) => { leitura.trava = trava; return consulta; },
+        then: (resolver: (valor: unknown) => unknown) => resolver(linhas),
+      };
+      return consulta;
     } }) }),
     update: (tabela: unknown) => ({ set: (valores: Record<string, unknown>) => ({ where: async (condicao?: SQL) => {
       atualizacoes.push(valores); escopos.push(renderizar(condicao));
@@ -675,8 +688,10 @@ describe("processMeetingRecording — excluída no meio, a reunião não deixa �
       const delecao = delecoes.find(operacao => operacao.tabela === tabela);
       expect(delecao, `compensação não apagou ${nome}`).toBeDefined();
       // meeting_id E owner_id, em AND — `or` apagaria os derivados de todas as reuniões da dona
-      expect({ sql: delecao!.sql, params: delecao!.params }).toEqual(derivadaDaReuniaoDaDona(nome));
+      expect({ sql: delecao!.sql, params: delecao!.params }).toEqual(nome === "network_sugestoes" ? PENDENCIA_DA_REUNIAO : derivadaDaReuniaoDaDona(nome));
     }
+    expect(leituras.filter(leitura => leitura.tabela === schema.networkSugestoes))
+      .toEqual([{ tabela: schema.networkSugestoes, ...derivadaDaReuniaoDaDona("network_sugestoes"), trava: "update" }]);
     // A linha da gravação sai pelo id (e pela dona), só depois de o arquivo
     // sair do bucket; sem partes nesta reunião, não há DELETE de partes.
     const [gravacao] = insercoes.find(operacao => operacao.tabela === schema.meetingRecordings)!.valores;
