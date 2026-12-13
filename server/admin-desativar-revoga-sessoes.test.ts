@@ -59,14 +59,15 @@ beforeEach(() => {
 describe("admin.toggleUserStatus: desativar a conta derruba as sessões", () => {
   it("desativar: grava isActive=false e revoga todas as sessões da conta", async () => {
     await expect(painel().toggleUserStatus({ userId: 9, isActive: false })).resolves.toEqual({ success: true });
-    expect(dubles.atualizacoes).toEqual([{ isActive: false }]);
+    expect(dubles.atualizacoes).toEqual([{ isActive: false, exclusaoPedidaEm: null }]);
     expect(dubles.revokeAllUserSessions).toHaveBeenCalledWith(9);
     expect(dubles.createAuditLog).toHaveBeenCalledWith(expect.objectContaining({ action: "ADMIN_DEACTIVATE_USER" }));
   });
 
   it("reativar: só reativa a conta, sem mexer em sessão (as antigas já caíram)", async () => {
     await expect(painel().toggleUserStatus({ userId: 9, isActive: true })).resolves.toEqual({ success: true });
-    expect(dubles.atualizacoes).toEqual([{ isActive: true }]);
+    // A decisão da equipe vence o pedido de exclusão: a marca dos 30 dias sai nos dois sentidos.
+    expect(dubles.atualizacoes).toEqual([{ isActive: true, exclusaoPedidaEm: null }]);
     expect(dubles.revokeAllUserSessions).not.toHaveBeenCalled();
   });
 });

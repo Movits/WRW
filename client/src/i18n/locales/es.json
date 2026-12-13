@@ -3532,26 +3532,39 @@
   "conta": {
     "excluir": {
       "titulo": "Eliminar mi cuenta",
-      "descricao": "Salir de la plataforma borra de la base de datos todo lo que es tuyo: perfil, contactos, reuniones, oportunidades y archivos.",
+      "descricao": "Solicitar la eliminación desactiva tu cuenta de inmediato y borra todo lo que es tuyo 30 días después: perfil, contactos, reuniones, oportunidades y archivos. Hasta entonces, basta con volver a iniciar sesión para desistir.",
       "botao": "Eliminar mi cuenta",
       "ultimaAdministradora": "Eres el último administrador de la plataforma. Promueve a otro miembro a Oro antes de eliminar tu cuenta.",
       "semSenha": "Esta cuenta no tiene contraseña. Usa \"Olvidé mi contraseña\" para crear una y luego vuelve aquí.",
+      "passoMotivoTitulo": "¿Por qué te vas?",
+      "passoMotivoTexto": "Tu respuesta llega al equipo, sin tu nombre, y nos ayuda a mejorar.",
+      "motivos": {
+        "nao_uso": "Ya no uso la plataforma",
+        "nao_encontrei_conexoes": "No encontré las conexiones que buscaba",
+        "dificil_de_usar": "La plataforma es difícil de usar",
+        "falta_funcao": "Falta una función que necesito",
+        "privacidade": "Tengo dudas sobre la privacidad o mis datos",
+        "outra_conta": "Tengo o voy a crear otra cuenta",
+        "outro": "Otro motivo"
+      },
+      "labelComentario": "¿Quieres contarnos más? (opcional)",
+      "dicaComentario": "No escribas datos personales aquí.",
+      "continuar": "Continuar",
+      "voltar": "Volver",
       "dialogoTitulo": "Eliminar mi cuenta",
-      "dialogoTexto": "Al confirmar, estos datos se borran de inmediato:",
+      "dialogoTexto": "Al confirmar, tu cuenta se desactiva de inmediato. Si no vuelves en 30 días, se borran estos datos:",
       "item1": "Tu perfil, tus fotos y los términos que aceptaste.",
       "item2": "Tu red privada de contactos, con lo que cada contacto tiene y busca.",
       "item3": "Tus contextos, tus reuniones, las grabaciones y las transcripciones.",
       "item4": "Tus oportunidades, tus intereses y las salas de negociación en las que estás.",
       "item5": "Tus documentos de verificación y los archivos que enviaste.",
-      "semVolta": "La eliminación es inmediata y la plataforma no puede deshacerla.",
+      "prazo": "Tienes 30 días para cambiar de opinión: vuelve a iniciar sesión antes del {{data}} y todo vuelve como estaba. Después, la eliminación no tiene vuelta atrás.",
       "labelConfirmacao": "Para confirmar, escribe: {{valor}}",
       "labelSenha": "Tu contraseña",
       "cancelar": "Cancelar",
-      "confirmar": "Eliminar definitivamente",
-      "excluindo": "Eliminando...",
-      "sucesso": "Tu cuenta y tus datos fueron eliminados.",
-      "sucessoComPendencias": "Tu cuenta y tus datos fueron eliminados. {{quantidade}} archivo(s) todavía no salieron del almacenamiento y pueden tardar más; su eliminación quedó registrada.",
-      "googleNaoConfirmou": "La conexión con Google Calendar se eliminó junto con tu cuenta, pero Google no confirmó que quitó el acceso de Marquesa Global Match. Si quieres, quita ese acceso en la configuración de tu cuenta de Google."
+      "confirmar": "Solicitar la eliminación",
+      "excluindo": "Enviando...",
+      "sucesso": "Tu cuenta fue desactivada y se eliminará el {{data}}. Para desistir, basta con volver a iniciar sesión antes de esa fecha."
     }
   },
   "termoGeral": {

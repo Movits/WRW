@@ -537,31 +537,21 @@ describe("B4) o bucket que recusa não é engolido", () => {
   });
 });
 
-// ═══ B5) o aviso chega até a tela, em vez de morrer no relatório ══════════════
-// Leitura de fonte (o mesmo método do teste da carga de participantes): o que se
-// prova aqui é o CONTRATO entre as três camadas, que nenhum teste de unidade
-// sozinho cobre — relatório → router → tela.
-describe("B5) a tela não diz 'excluídos' quando um arquivo ficou para trás", () => {
-  const ler = (...partes: string[]) => readFileSync(path.resolve(AQUI, "..", ...partes), "utf8");
-  const FONTE_ROUTER = ler("server", "routers", "conta.ts");
-  const FONTE_TELA = ler("client", "src", "components", "ExcluirMinhaConta.tsx");
+// ═══ B5) o aviso chega até a auditoria, em vez de morrer no relatório ════════
+// Leitura de fonte: o que se prova aqui é o CONTRATO entre as camadas. Desde
+// 28/11/2026 a exclusão definitiva roda no fim do prazo de arrependimento, sem a
+// dona na tela (server/exclusao-adiada.ts): quem recebe o relatório é o registro
+// ACCOUNT_DELETED, que diz "failure" quando um arquivo ficou para trás.
+describe("B5) o registro não diz sucesso quando um arquivo ficou para trás", () => {
+  const FONTE = readFileSync(path.resolve(AQUI, "exclusao-adiada.ts"), "utf8");
 
-  it("o router devolve a contagem de arquivos com falha para a tela", () => {
-    const retorno = FONTE_ROUTER.slice(FONTE_ROUTER.lastIndexOf("return {"));
-    expect(retorno).toContain("arquivosComFalha");
+  it("a varredura grava a contagem e a localização dos arquivos com falha", () => {
+    expect(FONTE).toContain("arquivosComFalha: relatorio.arquivosComFalha.length");
+    expect(FONTE).toContain("...chavesParaAuditoria(relatorio.arquivosComFalha)");
   });
 
-  it("a tela olha arquivosComFalha antes de escolher a mensagem", () => {
-    expect(
-      FONTE_TELA.includes("arquivosComFalha"),
-      "a tela diz sucesso sem olhar o que ficou no bucket",
-    ).toBe(true);
-  });
-
-  it("existe um texto próprio para o caso de arquivo pendente, e ele não é o de sucesso", () => {
-    expect(FONTE_TELA).toContain("conta.excluir.sucessoComPendencias");
-    // O toast de sucesso puro continua existindo, mas agora é um ramo.
-    expect(FONTE_TELA).toContain("conta.excluir.sucesso\"");
+  it("arquivo com falha vira status failure", () => {
+    expect(FONTE).toContain("status: relatorio.arquivosComFalha.length || relatorio.googleAgenda === \"falhou\" ? \"failure\" : \"success\"");
   });
 });
 

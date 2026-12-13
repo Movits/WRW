@@ -860,7 +860,8 @@ export async function lockUserAccount(
   // Desativar conta — só se ainda estiver ativa
   const bloqueio = await db
     .update(users)
-    .set({ isActive: false })
+    // O bloqueio de segurança vence o pedido de exclusão: sem a marca, entrar de novo não reativa (exclusao-adiada.ts).
+    .set({ isActive: false, exclusaoPedidaEm: null })
     .where(and(eq(users.id, targetUserId), eq(users.isActive, true)));
   if (linhasAlcancadas(bloqueio) === 0) return false;
 
@@ -986,7 +987,8 @@ export async function checkAutoLockThreshold(userId: number, ipAddress?: string)
   // a conta está no estado desejado, e nada mais precisa ser escrito.
   const bloqueio = await db
     .update(users)
-    .set({ isActive: false })
+    // O bloqueio de segurança vence o pedido de exclusão: sem a marca, entrar de novo não reativa (exclusao-adiada.ts).
+    .set({ isActive: false, exclusaoPedidaEm: null })
     .where(and(eq(users.id, userId), eq(users.isActive, true)));
   if (linhasAlcancadas(bloqueio) === 0) return true;
 

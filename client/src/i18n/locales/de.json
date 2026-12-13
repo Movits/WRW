@@ -3532,26 +3532,39 @@
   "conta": {
     "excluir": {
       "titulo": "Mein Konto löschen",
-      "descricao": "Wenn Sie die Plattform verlassen, wird alles Ihre aus der Datenbank gelöscht: Profil, Kontakte, Meetings, Chancen und Dateien.",
+      "descricao": "Wenn Sie die Löschung beantragen, wird Ihr Konto sofort deaktiviert, und alles, was Ihnen gehört, wird 30 Tage später gelöscht: Profil, Kontakte, Besprechungen, Chancen und Dateien. Bis dahin genügt es, sich wieder anzumelden, um es sich anders zu überlegen.",
       "botao": "Mein Konto löschen",
       "ultimaAdministradora": "Sie sind der letzte Administrator der Plattform. Befördern Sie ein anderes Mitglied zu Gold, bevor Sie Ihr Konto löschen.",
       "semSenha": "Für dieses Konto ist kein Passwort festgelegt. Nutzen Sie „Passwort vergessen“, um eines zu erstellen, und kommen Sie dann zurück.",
+      "passoMotivoTitulo": "Warum gehen Sie?",
+      "passoMotivoTexto": "Ihre Antwort geht ohne Ihren Namen an das Team und hilft uns, besser zu werden.",
+      "motivos": {
+        "nao_uso": "Ich nutze die Plattform nicht mehr",
+        "nao_encontrei_conexoes": "Ich habe die gesuchten Verbindungen nicht gefunden",
+        "dificil_de_usar": "Die Plattform ist schwer zu bedienen",
+        "falta_funcao": "Mir fehlt eine Funktion, die ich brauche",
+        "privacidade": "Ich habe Bedenken wegen des Datenschutzes oder meiner Daten",
+        "outra_conta": "Ich habe ein anderes Konto oder lege eines an",
+        "outro": "Anderer Grund"
+      },
+      "labelComentario": "Möchten Sie mehr erzählen? (optional)",
+      "dicaComentario": "Schreiben Sie hier bitte keine personenbezogenen Daten.",
+      "continuar": "Weiter",
+      "voltar": "Zurück",
       "dialogoTitulo": "Mein Konto löschen",
-      "dialogoTexto": "Mit der Bestätigung werden diese Daten sofort gelöscht:",
+      "dialogoTexto": "Mit der Bestätigung wird Ihr Konto sofort deaktiviert. Wenn Sie nicht innerhalb von 30 Tagen zurückkommen, werden diese Daten gelöscht:",
       "item1": "Ihr Profil, Ihre Fotos und die von Ihnen akzeptierten Bedingungen.",
       "item2": "Ihr privates Kontaktnetz, mit dem, was jeder Kontakt hat und sucht.",
       "item3": "Ihre Kontexte, Ihre Meetings, die Aufnahmen und die Transkripte.",
       "item4": "Ihre Chancen, Ihre Interessensbekundungen und die Verhandlungsräume, in denen Sie sind.",
       "item5": "Ihre Verifizierungsdokumente und die von Ihnen hochgeladenen Dateien.",
-      "semVolta": "Die Löschung erfolgt sofort und die Plattform kann sie nicht zurücknehmen.",
+      "prazo": "Sie haben 30 Tage Bedenkzeit: Melden Sie sich bis zum {{data}} wieder an, und alles ist wieder wie vorher. Danach kann die Löschung nicht rückgängig gemacht werden.",
       "labelConfirmacao": "Zur Bestätigung eingeben: {{valor}}",
       "labelSenha": "Ihr Passwort",
       "cancelar": "Abbrechen",
-      "confirmar": "Endgültig löschen",
-      "excluindo": "Wird gelöscht...",
-      "sucesso": "Ihr Konto und Ihre Daten wurden gelöscht.",
-      "sucessoComPendencias": "Ihr Konto und Ihre Daten wurden gelöscht. {{quantidade}} Datei(en) sind noch nicht aus dem Speicher entfernt und können länger dauern; ihre Entfernung wurde protokolliert.",
-      "googleNaoConfirmou": "Die Verbindung mit Google Kalender wurde zusammen mit Ihrem Konto gelöscht, aber Google hat nicht bestätigt, dass der Zugriff von Marquesa Global Match entzogen wurde. Wenn Sie möchten, entziehen Sie diesen Zugriff in den Einstellungen Ihres Google-Kontos."
+      "confirmar": "Löschung beantragen",
+      "excluindo": "Wird gesendet...",
+      "sucesso": "Ihr Konto wurde deaktiviert und wird am {{data}} gelöscht. Wenn Sie es sich anders überlegen, melden Sie sich einfach bis dahin wieder an."
     }
   },
   "termoGeral": {

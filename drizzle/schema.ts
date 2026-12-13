@@ -67,10 +67,36 @@ export const users = mysqlTable("users", {
   // linha em `entidades` e abre o painel da entidade. Gravado junto com a linha,
   // na mesma transação, pela equipe (`entidades.admin.criar`).
   isEntidade: boolean("isEntidade").default(false).notNull(),
+  // A exclusão com prazo de arrependimento (server/exclusao-adiada.ts): a hora,
+  // em ms, em que a dona pediu para sair. Nula: nenhum pedido. Preenchida, a
+  // conta fica desativada (isActive = false) e guardada por 30 dias; entrar de
+  // novo dentro do prazo apaga a marca e reativa a conta; vencido o prazo, a
+  // varredura roda a exclusão definitiva (server/exclusao-de-conta.ts). O valor
+  // 0 é a varredura que já tomou a conta para excluir: nenhuma entrada a reativa.
+  exclusaoPedidaEm: bigint("exclusao_pedida_em", { mode: "number" }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
-});
+}, (table) => ({
+  exclusaoPedidaIdx: index("users_exclusao_pedida_idx").on(table.exclusaoPedidaEm),
+}));
+
+// ============================================================
+// POR QUE AS CONTAS SAEM (o "por que você está saindo" do pedido de exclusão)
+// ============================================================
+// Uma linha por pedido de exclusão, para o time ler. SEM coluna de usuária, de
+// propósito: a linha fica depois que a conta sai (é o retorno ao time), e não
+// pode apontar para ninguém. O motivo é um código da lista fechada de
+// shared/exclusao-de-conta.ts; o comentário é opcional, até 1000 caracteres, e
+// a tela pede que não leve dado pessoal. A exclusão da conta não a apaga.
+export const saidasDaConta = mysqlTable("saidas_da_conta", {
+  id: int("id").autoincrement().primaryKey(),
+  motivo: varchar("motivo", { length: 40 }).notNull(),
+  comentario: text("comentario"),
+  pedidoEm: bigint("pedido_em", { mode: "number" }).notNull(),
+}, (table) => ({
+  pedidoEmIdx: index("saidas_da_conta_pedido_em_idx").on(table.pedidoEm),
+}));
 
 // ============================================================
 // PERFIL PROFISSIONAL DO USUÁRIO
@@ -2928,3 +2954,32 @@ export const dealClosures = mysqlTable("deal_closures", {
 }));
 
 export type DealClosure = typeof dealClosures.$inferSelect;
+
+// Os registros de acesso de uma conta EXCLUÍDA, guardados por 6 meses
+// (Marco Civil da Internet, Lei 12.965/2014, art. 15; Política de Privacidade,
+// seção 8). Antes de apagar a conta, `excluirConta` copia para cá as sessões e
+// as linhas de auditoria com IP dos últimos 6 meses; a varredura apaga cada
+// linha em `apagar_em`. Só sai daqui por ordem judicial (art. 15, § 3º), nunca
+// por leitura de tela. O e-mail vai cifrado (chave do cofre): sem ele, o número
+// da conta apagada não leva a ninguém. Nada aqui tem `userId`: a conta já não
+// existe, e a exclusão de outra conta não deve tocar nestas linhas.
+export const registrosDeAcessoGuardados = mysqlTable("registros_de_acesso_guardados", {
+  id:           int("id").autoincrement().primaryKey(),
+  // O id da conta excluída (users.id), só para agrupar as linhas da mesma conta.
+  contaId:      int("conta_id").notNull(),
+  emailCifrado: text("email_cifrado"),
+  // "sessao" (sessions) ou "auditoria" (audit_logs com IP).
+  origem:       varchar("origem", { length: 20 }).notNull(),
+  // A ação da auditoria (LOGIN, por exemplo); nula na sessão.
+  acao:         varchar("acao", { length: 100 }),
+  ipAddress:    varchar("ip_address", { length: 45 }),
+  userAgent:    text("user_agent"),
+  // Quando o acesso começou (ms) e, na sessão, o último uso.
+  ocorridoEm:   bigint("ocorrido_em", { mode: "number" }).notNull(),
+  ultimoUsoEm:  bigint("ultimo_uso_em", { mode: "number" }),
+  // 6 meses depois do último momento do acesso; a varredura apaga a linha aqui.
+  apagarEm:     bigint("apagar_em", { mode: "number" }).notNull(),
+}, (table) => ({
+  apagarEmIdx: index("registros_de_acesso_apagar_em_idx").on(table.apagarEm),
+  contaIdx:    index("registros_de_acesso_conta_idx").on(table.contaId),
+}));

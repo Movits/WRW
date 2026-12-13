@@ -3532,26 +3532,39 @@
   "conta": {
     "excluir": {
       "titulo": "Supprimer mon compte",
-      "descricao": "Quitter la plateforme efface de la base tout ce qui vous appartient : profil, contacts, réunions, opportunités et fichiers.",
+      "descricao": "Demander la suppression désactive votre compte immédiatement et efface tout ce qui vous appartient 30 jours plus tard : profil, contacts, réunions, opportunités et fichiers. D'ici là, il suffit de vous reconnecter pour changer d'avis.",
       "botao": "Supprimer mon compte",
       "ultimaAdministradora": "Vous êtes le dernier administrateur de la plateforme. Promouvez un autre membre au niveau Or avant de supprimer votre compte.",
       "semSenha": "Ce compte n'a pas de mot de passe. Utilisez « Mot de passe oublié » pour en créer un, puis revenez ici.",
+      "passoMotivoTitulo": "Pourquoi partez-vous ?",
+      "passoMotivoTexto": "Votre réponse est transmise à l'équipe, sans votre nom, et nous aide à nous améliorer.",
+      "motivos": {
+        "nao_uso": "Je n'utilise plus la plateforme",
+        "nao_encontrei_conexoes": "Je n'ai pas trouvé les connexions que je cherchais",
+        "dificil_de_usar": "La plateforme est difficile à utiliser",
+        "falta_funcao": "Il manque une fonction dont j'ai besoin",
+        "privacidade": "J'ai des doutes sur la confidentialité ou mes données",
+        "outra_conta": "J'ai ou je vais créer un autre compte",
+        "outro": "Autre raison"
+      },
+      "labelComentario": "Vous voulez nous en dire plus ? (facultatif)",
+      "dicaComentario": "N'écrivez pas de données personnelles ici.",
+      "continuar": "Continuer",
+      "voltar": "Retour",
       "dialogoTitulo": "Supprimer mon compte",
-      "dialogoTexto": "Dès la confirmation, ces données sont effacées :",
+      "dialogoTexto": "Dès la confirmation, votre compte est désactivé. Si vous ne revenez pas dans les 30 jours, ces données sont effacées :",
       "item1": "Votre profil, vos photos et les conditions que vous avez acceptées.",
       "item2": "Votre réseau privé de contacts, avec ce que chaque contact possède et recherche.",
       "item3": "Vos contextes, vos réunions, les enregistrements et les transcriptions.",
       "item4": "Vos opportunités, vos marques d'intérêt et les salles de négociation dont vous faites partie.",
       "item5": "Vos documents de vérification et les fichiers que vous avez envoyés.",
-      "semVolta": "La suppression est immédiate et la plateforme ne peut pas l'annuler.",
+      "prazo": "Vous avez 30 jours pour changer d'avis : reconnectez-vous avant le {{data}} et tout revient comme avant. Ensuite, la suppression est définitive.",
       "labelConfirmacao": "Pour confirmer, saisissez : {{valor}}",
       "labelSenha": "Votre mot de passe",
       "cancelar": "Annuler",
-      "confirmar": "Supprimer définitivement",
-      "excluindo": "Suppression...",
-      "sucesso": "Votre compte et vos données ont été supprimés.",
-      "sucessoComPendencias": "Votre compte et vos données ont été supprimés. {{quantidade}} fichier(s) n'ont pas encore quitté le stockage et peuvent prendre plus de temps ; leur suppression a été enregistrée.",
-      "googleNaoConfirmou": "La connexion à Google Agenda a été supprimée avec votre compte, mais Google n'a pas confirmé le retrait de l'accès de Marquesa Global Match. Si vous le souhaitez, retirez cet accès dans les paramètres de votre compte Google."
+      "confirmar": "Demander la suppression",
+      "excluindo": "Envoi...",
+      "sucesso": "Votre compte a été désactivé et sera supprimé le {{data}}. Pour changer d'avis, il suffit de vous reconnecter d'ici là."
     }
   },
   "termoGeral": {

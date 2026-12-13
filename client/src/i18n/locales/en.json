@@ -3532,26 +3532,39 @@
   "conta": {
     "excluir": {
       "titulo": "Delete my account",
-      "descricao": "Leaving the platform erases everything that is yours from the database: profile, contacts, meetings, opportunities and files.",
+      "descricao": "Requesting deletion deactivates your account right away and erases everything that is yours 30 days later: profile, contacts, meetings, opportunities and files. Until then, just sign in again to change your mind.",
       "botao": "Delete my account",
       "ultimaAdministradora": "You are the platform's last administrator. Promote another member to Gold before deleting your account.",
       "semSenha": "This account has no password set. Use \"Forgot my password\" to create one and then come back here.",
+      "passoMotivoTitulo": "Why are you leaving?",
+      "passoMotivoTexto": "Your answer goes to the team, without your name, and helps us improve.",
+      "motivos": {
+        "nao_uso": "I no longer use the platform",
+        "nao_encontrei_conexoes": "I didn't find the connections I was looking for",
+        "dificil_de_usar": "The platform is hard to use",
+        "falta_funcao": "A feature I need is missing",
+        "privacidade": "I have concerns about privacy or my data",
+        "outra_conta": "I have or will create another account",
+        "outro": "Another reason"
+      },
+      "labelComentario": "Want to tell us more? (optional)",
+      "dicaComentario": "Please don't write personal data here.",
+      "continuar": "Continue",
+      "voltar": "Back",
       "dialogoTitulo": "Delete my account",
-      "dialogoTexto": "Once you confirm, this data is erased immediately:",
+      "dialogoTexto": "When you confirm, your account is deactivated right away. If you don't come back within 30 days, this data is erased:",
       "item1": "Your profile, your photos and the terms you accepted.",
       "item2": "Your private contact network, with what each contact has and needs.",
       "item3": "Your contexts, your meetings, the recordings and the transcripts.",
       "item4": "Your opportunities, your interests and the deal rooms you are in.",
       "item5": "Your verification documents and the files you uploaded.",
-      "semVolta": "Deletion is immediate and the platform has no way to undo it.",
+      "prazo": "You have 30 days to change your mind: sign in again by {{data}} and everything comes back as it was. After that, the deletion cannot be undone.",
       "labelConfirmacao": "To confirm, type: {{valor}}",
       "labelSenha": "Your password",
       "cancelar": "Cancel",
-      "confirmar": "Delete permanently",
-      "excluindo": "Deleting...",
-      "sucesso": "Your account and your data have been deleted.",
-      "sucessoComPendencias": "Your account and your data have been deleted. {{quantidade}} file(s) have not left storage yet and may take longer; their removal has been logged.",
-      "googleNaoConfirmou": "The Google Calendar connection was deleted with your account, but Google didn't confirm that Marquesa Global Match's access was removed. If you want, remove that access in your Google account settings."
+      "confirmar": "Request deletion",
+      "excluindo": "Sending...",
+      "sucesso": "Your account was deactivated and will be deleted on {{data}}. To change your mind, just sign in again before then."
     }
   },
   "termoGeral": {

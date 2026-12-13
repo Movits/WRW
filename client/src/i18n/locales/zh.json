@@ -3532,26 +3532,39 @@
   "conta": {
     "excluir": {
       "titulo": "删除我的账户",
-      "descricao": "离开平台会从数据库中删除属于你的一切：档案、联系人、会议、商机和文件。",
+      "descricao": "申请删除后，您的账户会立即停用，30 天后将清除属于您的一切：个人资料、联系人、会议、机会和文件。在此之前，只需重新登录即可撤回。",
       "botao": "删除我的账户",
       "ultimaAdministradora": "你是平台最后一位管理员。请先将另一位会员提升为黄金级，再删除你的账户。",
       "semSenha": "此账户尚未设置密码。请使用“忘记密码”创建密码后再回到这里。",
+      "passoMotivoTitulo": "您为什么要离开？",
+      "passoMotivoTexto": "您的回答会匿名发给团队，帮助我们改进。",
+      "motivos": {
+        "nao_uso": "我不再使用这个平台",
+        "nao_encontrei_conexoes": "我没有找到想要的联系",
+        "dificil_de_usar": "平台不好用",
+        "falta_funcao": "缺少我需要的功能",
+        "privacidade": "我对隐私或个人数据有疑虑",
+        "outra_conta": "我有或将创建另一个账户",
+        "outro": "其他原因"
+      },
+      "labelComentario": "想多说几句吗？（可选）",
+      "dicaComentario": "请不要在这里填写个人信息。",
+      "continuar": "继续",
+      "voltar": "返回",
       "dialogoTitulo": "删除我的账户",
-      "dialogoTexto": "确认后，以下数据会立即删除：",
+      "dialogoTexto": "确认后，您的账户会立即停用。如果您在 30 天内没有回来，以下数据将被清除：",
       "item1": "你的档案、照片以及你已接受的条款。",
       "item2": "你的私人联系人网络，以及每位联系人拥有和需要的内容。",
       "item3": "你的情境、会议、录音和转录文本。",
       "item4": "你的商机、你的意向，以及你参与的洽谈室。",
       "item5": "你的验证文件和你上传的文件。",
-      "semVolta": "删除立即生效，平台无法撤销。",
+      "prazo": "您有 30 天时间改变主意：在 {{data}} 之前重新登录，一切都会恢复原样。此后，删除将无法撤销。",
       "labelConfirmacao": "请输入以下内容以确认：{{valor}}",
       "labelSenha": "你的密码",
       "cancelar": "取消",
-      "confirmar": "永久删除",
-      "excluindo": "正在删除...",
-      "sucesso": "你的账户和数据已删除。",
-      "sucessoComPendencias": "你的账户和数据已删除。还有 {{quantidade}} 个文件尚未从存储中删除，可能需要更长时间；其删除已记录。",
-      "googleNaoConfirmou": "Google 日历关联已随你的账户一并删除，但 Google 尚未确认已移除 Marquesa Global Match 的访问权限。如有需要，请在你的 Google 账号设置中移除该访问权限。"
+      "confirmar": "申请删除",
+      "excluindo": "正在发送...",
+      "sucesso": "您的账户已停用，将于 {{data}} 删除。如果改变主意，只需在此之前重新登录。"
     }
   },
   "termoGeral": {
