@@ -996,7 +996,7 @@ export const meetingsRouter = router({
       let reserva: ReturnType<typeof balcaoDoAudio.reservar> | null = null;
       try {
         if (!await ffmpegDisponivel()) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: RECUSAS_DO_AUDIO.indisponivel });
-        reserva = balcaoDoAudio.reservar();
+        reserva = balcaoDoAudio.reservar(ctx.user.openId);
         const audio = await prepararAudioDaReuniao(ctx.user.openId, input.meetingId, {
           formato: input.formato,
           userId: ctx.user.id,

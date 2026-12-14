@@ -47,6 +47,11 @@ export const JANELA_DO_AUDIO_MS = 60 * 60_000;
  * AUDIO_OCUPADO, antes de ler qualquer coisa ou gravar auditoria. Desde a G14,
  * parte 2, o mesmo teto conta as conversões em MP3 da rota das partes (o recuo
  * do corte, server/fatias-de-reuniao.ts): são os ffmpeg da instância, de 1 CPU.
+ *
+ * Cada dona ocupa no máximo UMA dessas vagas (ressalva da validação da #230, em
+ * 23/11): preparar de novo troca a ficha que ela não usou, e com uma preparação
+ * ou um download em curso a recusa é AUDIO_JA_BAIXANDO. Sem isso, uma conta que
+ * tocasse "Preparar" duas vezes deixava as outras em AUDIO_OCUPADO.
  */
 export const CONVERSOES_DE_AUDIO_SIMULTANEAS = 2;
 
@@ -84,6 +89,8 @@ export const RECUSAS_DO_AUDIO = {
   demais: "AUDIOS_DEMAIS",
   /** A instância já converte o máximo de áudios ao mesmo tempo. */
   ocupado: "AUDIO_OCUPADO",
+  /** A dona já tem um áudio sendo preparado ou baixado: uma vaga do balcão por dona. */
+  jaBaixando: "AUDIO_JA_BAIXANDO",
   /** O conversor não está disponível no servidor (o ffmpeg não subiu com a imagem). */
   indisponivel: "AUDIO_INDISPONIVEL",
 } as const;

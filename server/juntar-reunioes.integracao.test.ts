@@ -44,6 +44,7 @@ const { iniciarReprocessamento, limparGravacoesVencidas } = await import("./meet
 const { ObjetoAusenteNoStorageError } = await import("./storage");
 const { MARCA_DE_OUTRA_REUNIAO } = await import("./transcricao-de-fatia");
 const { rotaDaReuniao } = await import("@shared/rotas");
+const { juncaoApagouUmResumo } = await import("./resumo-por-email");
 const { RECUSAS_DA_JUNCAO, JUNCOES_POR_JANELA } = await import("@shared/juntar-reunioes");
 type TrpcContext = import("./_core/context").TrpcContext;
 
@@ -203,7 +204,7 @@ describe.skipIf(!temBanco)("Juntar reuniões (integração)", () => {
     expect(prova).toMatchObject({ userId: ID_DA_DONA, resource: "meetings", status: "success" });
     const [linhaDeA] = await banco.select({ consentAt: meetings.consentAt }).from(meetings).where(eq(meetings.id, a.id));
     expect(prova.details).toEqual({
-      juntadas: [b.id], partes: 3, duracaoSegundos: 1800, retranscreve: false, linkAbertoDesligado: true, participacoesRemovidas: 0, saiuDaEquipe: false,
+      juntadas: [b.id], partes: 3, duracaoSegundos: 1800, retranscreve: false, linkAbertoDesligado: true, participacoesRemovidas: 0, saiuDaEquipe: false, alvoTinhaResumo: false,
       avisosDeGravacao: [{ id: a.id, consentAt: Number(linhaDeA.consentAt), consentNoticeVersion: null }, expect.objectContaining({ id: b.id })],
     });
 
@@ -251,6 +252,28 @@ describe.skipIf(!temBanco)("Juntar reuniões (integração)", () => {
     await juntar([a.id, b.id]);
     await fila.rodarUmaVez({ ownerId: DONA });
     expect((await reuniaoDe(a.id)).speakerAccounts).toEqual({ F1: "owner" });
+  });
+
+  // Revisão das melhorias do 4d: o envio automático do resumo por e-mail lê este
+  // campo, e a regra dele é testada aqui com a auditoria que a junção grava.
+  it("a auditoria diz se a junção apagou um resumo da reunião que fica, e a regra do e-mail automático a lê", async () => {
+    const banco = await db();
+    const detalhesDaJuncao = async (id: string) => {
+      const [prova] = await banco.select().from(auditLogs)
+        .where(and(eq(auditLogs.action, "MEETINGS_JOINED"), eq(auditLogs.resourceId, id), eq(auditLogs.userId, ID_DA_DONA)));
+      return prova.details;
+    };
+    const comResumo = await emPartes(DONA, [[fala(5, "F1", "Ana abre")]]);
+    await banco.update(meetingSummaries).set({ version: 2 }).where(eq(meetingSummaries.meetingId, comResumo.id));
+    await juntar([comResumo.id, (await emPartes(DONA, [[fala(3, "F1", "Caio começa")]])).id]);
+    expect(await detalhesDaJuncao(comResumo.id)).toMatchObject({ alvoTinhaResumo: true });
+    expect(juncaoApagouUmResumo(await detalhesDaJuncao(comResumo.id))).toBe(true);
+
+    // Pronta, mas com o resumo ainda na fila (versão 0): o refeito é o primeiro.
+    const semResumo = await emPartes(DONA, [[fala(5, "F1", "Bia abre")]]);
+    await juntar([semResumo.id, (await emPartes(DONA, [[fala(3, "F1", "Duda começa")]])).id]);
+    expect(await detalhesDaJuncao(semResumo.id)).toMatchObject({ alvoTinhaResumo: false });
+    expect(juncaoApagouUmResumo(await detalhesDaJuncao(semResumo.id))).toBe(false);
   });
 
   it("a reunião do envio único: a gravação vira uma parte que a fila transcreve como outra conversa, sem o contexto nem os nomes da anterior", async () => {

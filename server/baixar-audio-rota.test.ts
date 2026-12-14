@@ -135,6 +135,29 @@ describe("meetings.baixarAudio — recusas antes da transação (nenhuma audita)
     balcaoDoAudio.esquecer();
     for (let i = 0; i < AUDIOS_POR_JANELA; i++) { await expect(baixar()).resolves.toHaveProperty("endereco"); balcaoDoAudio.esquecer(); }
   });
+
+  // Ressalva da validação da #230 (23/11): uma vaga da instância por dona.
+  it("a dona que prepara de novo troca a ficha que não usou, sem tomar a vaga de outra conta", async () => {
+    const primeira = (await baixar()).endereco.split("/").pop()!;
+    const segunda = (await baixar()).endereco.split("/").pop()!;
+    expect(balcaoDoAudio.ocupadas()).toBe(1);
+    expect(balcaoDoAudio.tomar(primeira, "dona-1")).toBeNull();
+    await expect(baixar("outra-dona")).resolves.toHaveProperty("endereco");
+    balcaoDoAudio.tomar(segunda, "dona-1")?.terminar();
+  });
+
+  it("com o download dela em curso: AUDIO_JA_BAIXANDO, sem chamar a preparação, e a vaga do teto por hora volta", async () => {
+    const numero = (await baixar()).endereco.split("/").pop()!;
+    const tomada = balcaoDoAudio.tomar(numero, "dona-1")!;
+    for (let i = 0; i < AUDIOS_POR_JANELA; i++) {
+      await expect(baixar()).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS", message: RECUSAS_DO_AUDIO.jaBaixando });
+    }
+    expect(prepararAudioDaReuniao).toHaveBeenCalledTimes(1);
+    tomada.terminar();
+    // As recusas não gastaram o teto: só a primeira preparação contou.
+    for (let i = 1; i < AUDIOS_POR_JANELA; i++) { await expect(baixar()).resolves.toHaveProperty("endereco"); balcaoDoAudio.esquecer(); }
+    await expect(baixar()).rejects.toMatchObject({ message: RECUSAS_DO_AUDIO.demais });
+  });
 });
 
 describe("meetings.baixarAudio — só a dona baixa", () => {

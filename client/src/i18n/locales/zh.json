@@ -2264,6 +2264,7 @@
       "stillRecording": "录音仍在上传中。请等录音结束后再下载音频。",
       "tooMany": "过去一小时内下载的音频过多。请稍等后重试。",
       "busy": "服务器正在准备其他音频。请几分钟后重试。",
+      "alreadyDownloading": "已有一个音频正在准备或下载。请等它完成后再下载另一个。",
       "unavailable": "目前无法下载音频。请稍后重试。"
     },
     "youtube": {
@@ -3062,6 +3063,7 @@
     "historico": "已发送",
     "tentarDeNovo": "重试",
     "reenviado": "已重新发送的邮件：{{n}} 封。",
+    "ficaramParaDepois": "因 24 小时邮件上限而留待稍后发送：{{n}} 封。邮件仍已保存：请稍后再试。",
     "estados": {
       "pendente": "排队中",
       "enviado": "已发送",

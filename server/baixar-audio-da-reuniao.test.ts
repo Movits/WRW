@@ -253,12 +253,13 @@ describe("partesParaBaixar: as partes na ordem e no tempo do player", () => {
 
 describe("o balcão das fichas", () => {
   const FICHA = { ownerId: "dona-1", meetingId: "reuniao-1", formato: "mp3" as const, nomeDoArquivo: "Reunião.mp3", partes: [] };
+  const fichaDe = (ownerId: string) => ({ ...FICHA, ownerId });
 
   it("a ficha tem 192 bits aleatórios, serve uma vez só, e só para a dona dela", () => {
     const balcao = criarBalcaoDoAudio({ limite: 5 });
-    const numero = balcao.reservar().emitir(FICHA);
+    const numero = balcao.reservar("dona-1").emitir(FICHA);
     expect(numero).toMatch(FORMATO_DA_FICHA);
-    expect(balcao.reservar().emitir(FICHA)).not.toBe(numero);
+    expect(balcao.reservar("dona-2").emitir(fichaDe("dona-2"))).not.toBe(numero);
     // Outra conta não leva nem estraga: a ficha segue valendo para a dona.
     expect(balcao.tomar(numero, "outra-conta")).toBeNull();
     const tomada = balcao.tomar(numero, "dona-1");
@@ -271,19 +272,19 @@ describe("o balcão das fichas", () => {
   it("a ficha vence depois da validade, e a vaga dela volta", () => {
     let agora = 1_000;
     const balcao = criarBalcaoDoAudio({ limite: 1, validadeMs: 120_000, relogio: () => agora });
-    const numero = balcao.reservar().emitir(FICHA);
-    expect(() => balcao.reservar()).toThrow(expect.objectContaining({ code: "TOO_MANY_REQUESTS", message: RECUSAS_DO_AUDIO.ocupado }));
+    const numero = balcao.reservar("dona-1").emitir(FICHA);
+    expect(() => balcao.reservar("dona-2")).toThrow(expect.objectContaining({ code: "TOO_MANY_REQUESTS", message: RECUSAS_DO_AUDIO.ocupado }));
     agora += 120_000;
     expect(balcao.tomar(numero, "dona-1")).toBeNull();
     expect(balcao.ocupadas()).toBe(0);
-    expect(() => balcao.reservar()).not.toThrow();
+    expect(() => balcao.reservar("dona-2")).not.toThrow();
   });
 
   it("o limite conta as reservas, as fichas no prazo e os downloads em curso; soltar e terminar devolvem a vaga, uma vez só", () => {
     const balcao = criarBalcaoDoAudio({ limite: 2 });
-    const reserva = balcao.reservar();
-    const numero = balcao.reservar().emitir(FICHA);
-    expect(() => balcao.reservar()).toThrow(expect.objectContaining({ message: "AUDIO_OCUPADO" }));
+    const reserva = balcao.reservar("dona-2");
+    const numero = balcao.reservar("dona-1").emitir(FICHA);
+    expect(() => balcao.reservar("dona-3")).toThrow(expect.objectContaining({ message: "AUDIO_OCUPADO" }));
     reserva.soltar();
     reserva.soltar();
     expect(balcao.ocupadas()).toBe(1);
@@ -293,7 +294,60 @@ describe("o balcão das fichas", () => {
     tomada.terminar();
     tomada.terminar();
     expect(balcao.ocupadas()).toBe(0);
-    expect(() => reserva.emitir(FICHA)).toThrow();
+    expect(() => reserva.emitir(fichaDe("dona-2"))).toThrow();
+  });
+
+  // Ressalva da validação da #230 (23/11): uma conta que tocava "Preparar" duas
+  // vezes tomava as duas vagas da instância, e as outras levavam AUDIO_OCUPADO.
+  it("uma vaga por dona: preparar de novo troca a ficha que ela não usou, sem tomar outra vaga, e a de antes deixa de valer", () => {
+    const balcao = criarBalcaoDoAudio({ limite: 2 });
+    const primeira = balcao.reservar("dona-1").emitir(FICHA);
+    const segunda = balcao.reservar("dona-1").emitir(FICHA);
+    expect(balcao.ocupadas()).toBe(1);
+    expect(balcao.tomar(primeira, "dona-1")).toBeNull();
+    // A outra vaga segue livre para outra conta.
+    const daOutra = balcao.reservar("dona-2");
+    expect(balcao.ocupadas()).toBe(2);
+    // Com a instância no teto, trocar a ficha ainda passa: a vaga que sai é a que entra.
+    const terceira = balcao.reservar("dona-1").emitir(FICHA);
+    expect(balcao.tomar(segunda, "dona-1")).toBeNull();
+    expect(balcao.tomar(terceira, "dona-1")).not.toBeNull();
+    daOutra.soltar();
+  });
+
+  it("com a preparação ou o download em curso, a mesma dona recebe AUDIO_JA_BAIXANDO, e as outras seguem com vaga", () => {
+    const balcao = criarBalcaoDoAudio({ limite: 3 });
+    const reserva = balcao.reservar("dona-1");
+    expect(() => balcao.reservar("dona-1")).toThrow(expect.objectContaining({ code: "TOO_MANY_REQUESTS", message: RECUSAS_DO_AUDIO.jaBaixando }));
+    const numero = reserva.emitir(FICHA);
+    const tomada = balcao.tomar(numero, "dona-1")!;
+    expect(() => balcao.reservar("dona-1")).toThrow(expect.objectContaining({ message: "AUDIO_JA_BAIXANDO" }));
+    expect(() => balcao.reservar("dona-2").soltar()).not.toThrow();
+    tomada.terminar();
+    // O download terminou: a dona prepara outro.
+    expect(() => balcao.reservar("dona-1").soltar()).not.toThrow();
+    // A preparação que falhou (soltar) também devolve a vaga da dona.
+    expect(() => balcao.reservar("dona-1")).not.toThrow();
+    expect(balcao.ocupadas()).toBe(1);
+  });
+
+  it("a ficha vencida devolve também a vaga da dona", () => {
+    let agora = 1_000;
+    const balcao = criarBalcaoDoAudio({ limite: 2, validadeMs: 120_000, relogio: () => agora });
+    balcao.reservar("dona-1").emitir(FICHA);
+    agora += 120_000;
+    expect(balcao.ocupadas()).toBe(0);
+    const reserva = balcao.reservar("dona-1");
+    expect(() => balcao.reservar("dona-1")).toThrow(expect.objectContaining({ message: "AUDIO_JA_BAIXANDO" }));
+    reserva.soltar();
+  });
+
+  it("a vaga só emite a ficha da dona que a reservou", () => {
+    const balcao = criarBalcaoDoAudio({ limite: 2 });
+    const reserva = balcao.reservar("dona-1");
+    expect(() => reserva.emitir(fichaDe("dona-2"))).toThrow(/outra dona/);
+    reserva.soltar();
+    expect(balcao.ocupadas()).toBe(0);
   });
 
   // G14, parte 2: a conversão da parte do recuo do corte usa o mesmo ffmpeg, e a instância tem 1 CPU.
@@ -303,12 +357,12 @@ describe("o balcão das fichas", () => {
     const segunda = balcao.tentarConverter()!;
     expect(balcao.ocupadas()).toBe(2);
     expect(balcao.tentarConverter()).toBeNull();
-    expect(() => balcao.reservar()).toThrow(expect.objectContaining({ message: "AUDIO_OCUPADO" }));
+    expect(() => balcao.reservar("dona-1")).toThrow(expect.objectContaining({ message: "AUDIO_OCUPADO" }));
     primeira();
     primeira();
     expect(balcao.ocupadas()).toBe(1);
     // O download que entra ocupa a vaga que sobrou: a conversão seguinte espera.
-    const reserva = balcao.reservar();
+    const reserva = balcao.reservar("dona-1");
     expect(balcao.tentarConverter()).toBeNull();
     reserva.soltar();
     segunda();

@@ -2264,6 +2264,7 @@
       "stillRecording": "A gravação ainda está chegando. Espere ela terminar para baixar o áudio.",
       "tooMany": "Muitos áudios baixados na última hora. Aguarde um pouco e tente de novo.",
       "busy": "O servidor está preparando outros áudios agora. Tente de novo em alguns minutos.",
+      "alreadyDownloading": "Você já tem um áudio sendo preparado ou baixado. Espere ele terminar para baixar outro.",
       "unavailable": "Baixar o áudio está indisponível no momento. Tente de novo mais tarde."
     },
     "youtube": {
@@ -3062,6 +3063,7 @@
     "historico": "Já mandado",
     "tentarDeNovo": "Tentar de novo",
     "reenviado": "E-mails mandados de novo: {{n}}.",
+    "ficaramParaDepois": "Ficaram para depois, pelo limite de e-mails em 24 horas: {{n}}. Continuam guardados: tente de novo mais tarde.",
     "estados": {
       "pendente": "Na fila",
       "enviado": "Enviado",

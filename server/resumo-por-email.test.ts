@@ -2,11 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 
 process.env.JWT_SECRET ??= "jwt-secret-somente-para-testes";
 
-const { comPrazo, destinatariasDoPedido, hashDoEmail, linkDaReuniao, PRAZO_DA_RESEND_MS, reuniaoSemGravacao, separarPeloQueJaHa } = await import("./resumo-por-email");
+const {
+  comPrazo, destinatariasDoPedido, hashDoEmail, jaContaNaJanela, juncaoApagouUmResumo, linkDaReuniao, PRAZO_DA_RESEND_MS, reenvioQueCabe, reuniaoSemGravacao,
+  separarPeloQueJaHa,
+} = await import("./resumo-por-email");
 type LinhaQueNaoSaiu = import("./resumo-por-email").LinhaQueNaoSaiu;
 const {
   DESTINATARIAS_POR_ENVIO_MAX,
   EMAILS_DIGITADOS_POR_ENVIO_MAX,
+  JANELA_DOS_TETOS_MS,
   MENSAGEM_RESUMO_POR_EMAIL_DEMAIS,
   MENSAGEM_RESUMO_POR_EMAIL_EMAIL_INVALIDO,
   MENSAGEM_RESUMO_POR_EMAIL_FORA_DA_AGENDA,
@@ -129,7 +133,8 @@ describe("hashDoEmail", () => {
 describe("separarPeloQueJaHa: o pedido novo diante do que não saiu nesta reunião", () => {
   const AGORA = 1_800_000_000_000;
   const linha = (extra: Partial<LinhaQueNaoSaiu> & Pick<LinhaQueNaoSaiu, "destinatario">): LinhaQueNaoSaiu => ({
-    id: `linha-${extra.destinatario}`, origem: "digitado", idioma: "pt-BR", loteId: "lote-1", status: "falhou", tentativas: 1, updatedAt: AGORA - 60_000, ...extra,
+    id: `linha-${extra.destinatario}`, origem: "digitado", idioma: "pt-BR", loteId: "lote-1", status: "falhou", tentativas: 1,
+    createdAt: AGORA - 120_000, updatedAt: AGORA - 60_000, ...extra,
   });
   const ana = { email: "Ana@Exemplo.invalid", origem: "participante" as const };
   const bia = { email: "bia@exemplo.invalid", origem: "digitado" as const };
@@ -158,6 +163,42 @@ describe("separarPeloQueJaHa: o pedido novo diante do que não saiu nesta reuni�
     // A participante que antes foi digitada recebe o mesmo texto: reaproveita.
     const digitadaAntes = linha({ destinatario: "ana@exemplo.invalid", origem: "digitado" });
     expect(separarPeloQueJaHa([ana], [digitadaAntes], AGORA).deNovo).toHaveLength(1);
+  });
+});
+
+// Ressalva da validação da #233 (23/11): o e-mail que volta a sair depois de
+// 24 h não contava no teto, porque o teto contava só as linhas nascidas na janela.
+describe("jaContaNaJanela e reenvioQueCabe: o que volta a sair e o teto de 24 h", () => {
+  const AGORA = 1_800_000_000_000;
+  const ANTES = AGORA - JANELA_DOS_TETOS_MS;
+  const linha = (id: string, createdAt: number, updatedAt = createdAt) => ({ id, createdAt, updatedAt });
+
+  it("a linha conta se nasceu ou foi tentada nas últimas 24 h; no limite exato, não conta mais", () => {
+    expect(jaContaNaJanela(linha("nova", AGORA - 60_000), AGORA)).toBe(true);
+    expect(jaContaNaJanela(linha("quase", ANTES + 1), AGORA)).toBe(true);
+    expect(jaContaNaJanela(linha("limite", ANTES), AGORA)).toBe(false);
+    expect(jaContaNaJanela(linha("velha", ANTES - JANELA_DOS_TETOS_MS), AGORA)).toBe(false);
+    // Antiga, mas tentada há pouco: já contou nessa tentativa e não conta de novo.
+    expect(jaContaNaJanela(linha("tentada", ANTES - JANELA_DOS_TETOS_MS, AGORA - 60_000), AGORA)).toBe(true);
+  });
+
+  it("as que já contam saem sempre, mesmo sem vaga; das outras, saem as que couberem, na ordem recebida", () => {
+    const linhas = [linha("velha-1", ANTES - 3), linha("velha-2", ANTES - 2), linha("velha-3", ANTES - 1), linha("de-hoje", AGORA - 60_000)];
+    const ids = (vagas: number) => reenvioQueCabe(linhas, vagas, AGORA).map(l => l.id);
+    expect(ids(-2)).toEqual(["de-hoje"]);
+    expect(ids(0)).toEqual(["de-hoje"]);
+    expect(ids(2)).toEqual(["velha-1", "velha-2", "de-hoje"]);
+    expect(ids(10)).toEqual(["velha-1", "velha-2", "velha-3", "de-hoje"]);
+    expect(reenvioQueCabe(linhas.slice(0, 3), 0, AGORA)).toEqual([]);
+  });
+});
+
+describe("juncaoApagouUmResumo: a auditoria da junção e o envio automático", () => {
+  it("só a auditoria que diz que não havia resumo libera o automático; sem o campo, ou ilegível, conta como sim", () => {
+    expect(juncaoApagouUmResumo({ juntadas: ["b"], alvoTinhaResumo: false })).toBe(false);
+    expect(juncaoApagouUmResumo({ juntadas: ["b"], alvoTinhaResumo: true })).toBe(true);
+    expect(juncaoApagouUmResumo({ juntadas: ["b"] })).toBe(true);
+    for (const ilegivel of [null, undefined, "texto", { alvoTinhaResumo: "false" }]) expect(juncaoApagouUmResumo(ilegivel)).toBe(true);
   });
 });
 
