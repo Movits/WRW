@@ -839,7 +839,7 @@ describe.skipIf(!temBanco)("Resumo por e-mail no banco (integração)", () => {
       });
       const resultados = await Promise.allSettled([mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO), mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)]);
       expect(dubles.lote).toHaveBeenCalledTimes(1);
-      expect(resultados.filter(r => r.status === "fulfilled").map(r => (r as PromiseFulfilledResult<unknown>).value)).toEqual([{ enviados: 1, falharam: 0 }]);
+      expect(resultados.filter(r => r.status === "fulfilled").map(r => (r as PromiseFulfilledResult<unknown>).value)).toEqual([{ enviados: 1, falharam: 0, paraDepois: 0 }]);
       expect(resultados.filter(r => r.status === "rejected").map(r => (r as PromiseRejectedResult).reason)).toMatchObject([{ message: MENSAGEM_RESUMO_POR_EMAIL_NADA_A_REENVIAR }]);
     });
   });
