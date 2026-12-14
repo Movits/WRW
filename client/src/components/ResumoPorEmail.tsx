@@ -188,8 +188,14 @@ function PainelDoResumoPorEmail({ meetingId, titulo, linkLigado, linkComSenha = 
   });
   const deNovo = trpc.meetings.mandarResumoPorEmailDeNovo.useMutation({
     onSuccess: resultado => {
-      if (resultado.falharam) toast.warning(t("resumoPorEmail.parcial", { enviados: resultado.enviados, falharam: resultado.falharam }));
-      else toast.success(t("resumoPorEmail.reenviado", { n: resultado.enviados }));
+      const oQueSaiu = resultado.falharam
+        ? t("resumoPorEmail.parcial", { enviados: resultado.enviados, falharam: resultado.falharam })
+        : t("resumoPorEmail.reenviado", { n: resultado.enviados });
+      // Os que o teto de 24 h deixou para depois: sem este aviso, a tela dizia só
+      // que deu certo, e a dona achava que todos tinham saído.
+      if (resultado.paraDepois) toast.warning(oQueSaiu, { description: t("resumoPorEmail.ficaramParaDepois", { n: resultado.paraDepois }), duration: 10_000 });
+      else if (resultado.falharam) toast.warning(oQueSaiu);
+      else toast.success(oQueSaiu);
       reler();
     },
     onError: erro => {

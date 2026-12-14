@@ -51,7 +51,7 @@ const mandar = (entrada: Record<string, unknown> = {}, openId?: string, cabecalh
 beforeEach(() => {
   for (const funcao of Object.values(servico)) funcao.mockReset();
   servico.mandar.mockResolvedValue({ enviados: 1, falharam: 0, linkLigadoAgora: false });
-  servico.deNovo.mockResolvedValue({ enviados: 1, falharam: 0 });
+  servico.deNovo.mockResolvedValue({ enviados: 1, falharam: 0, paraDepois: 0 });
   servico.painel.mockResolvedValue({ envios: [] });
   servico.automatico.mockImplementation(async (_dona: unknown, ligado: boolean) => ({ automatico: ligado }));
 });

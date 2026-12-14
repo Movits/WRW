@@ -3063,6 +3063,7 @@
     "historico": "Bereits gesendet",
     "tentarDeNovo": "Erneut versuchen",
     "reenviado": "Erneut gesendete E-Mails: {{n}}.",
+    "ficaramParaDepois": "Wegen des E-Mail-Limits in 24 Stunden zurückgestellt: {{n}}. Sie bleiben gespeichert: Versuchen Sie es später erneut.",
     "estados": {
       "pendente": "In der Warteschlange",
       "enviado": "Gesendet",

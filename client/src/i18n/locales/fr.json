@@ -3063,6 +3063,7 @@
     "historico": "Déjà envoyé",
     "tentarDeNovo": "Réessayer",
     "reenviado": "E-mails renvoyés : {{n}}.",
+    "ficaramParaDepois": "Reportés en raison de la limite d’e-mails sur 24 heures : {{n}}. Ils restent enregistrés : réessayez plus tard.",
     "estados": {
       "pendente": "En attente",
       "enviado": "Envoyé",

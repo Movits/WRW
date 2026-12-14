@@ -35,6 +35,7 @@ import { sendEmailBatch } from "./_core/email";
 import { participantesDe } from "./agenda-de-reunioes";
 import { descreverErroDeBanco } from "./banco-indisponivel";
 import { exigirDb } from "./db";
+import { ACAO_DA_JUNCAO } from "./juntar-reunioes";
 import { estaNaLixeira, reuniaoForaDeVista, reuniaoVisivel } from "./reuniao-visivel";
 import { montarEmailDoResumo, type ModeloDoEmailDoResumo } from "./email-do-resumo";
 import { ligarLinkAbertoNaTransacao, type EstadoDoLinkLigado } from "./link-aberto-da-reuniao";
@@ -580,12 +581,12 @@ function condicaoDoMandarDeNovo(ownerId: string, meetingId: string, agora: numbe
  * TENTATIVAS_POR_EMAIL_MAX vezes por e-mail. Não cria linha: a que já conta na
  * janela de 24 h sai sem contar de novo; a que não conta mais entra no teto
  * como envio de agora. Dessas, saem as que couberem, da mais antiga para a mais
- * nova, e as outras ficam para depois (reenvioQueCabe); só recusa quando
- * nenhuma linha pode sair. O e-mail com o link aberto só sai com o link ligado:
- * se a dona o desligou depois da falha, ela manda de novo pelo painel, com a
- * confirmação.
+ * nova, e as outras ficam para depois (reenvioQueCabe): `paraDepois` diz
+ * quantas, e a tela avisa a dona. Só recusa quando nenhuma linha pode sair. O
+ * e-mail com o link aberto só sai com o link ligado: se a dona o desligou depois
+ * da falha, ela manda de novo pelo painel, com a confirmação.
  */
-export async function mandarResumoPorEmailDeNovo(dona: DonaDoEnvio, meetingId: string, requisicao: RequisicaoDoEnvio): Promise<{ enviados: number; falharam: number }> {
+export async function mandarResumoPorEmailDeNovo(dona: DonaDoEnvio, meetingId: string, requisicao: RequisicaoDoEnvio): Promise<{ enviados: number; falharam: number; paraDepois: number }> {
   const site = siteDosLinks();
   if (!site) {
     console.error("[ResumoPorEmail] FRONTEND_URL não definida: é a origem do link do e-mail, e não tem valor padrão.");
@@ -634,6 +635,7 @@ export async function mandarResumoPorEmailDeNovo(dona: DonaDoEnvio, meetingId: s
         id: linha.id, destinatario: linha.destinatario as string, origem: linha.origem as OrigemDoResumoPorEmail,
         automatico: ligado(linha.automatico), idioma: linha.idioma,
       })),
+      paraDepois: naoSairam.length - linhas.length,
       link: linkDaReuniao(reuniao),
       titulo: reuniao.titulo,
       nomeDaDona: conta.nome?.trim() || null,
@@ -644,7 +646,7 @@ export async function mandarResumoPorEmailDeNovo(dona: DonaDoEnvio, meetingId: s
     site, link: preparado.link, titulo: preparado.titulo, nomeDaDona: preparado.nomeDaDona, semGravacao: preparado.semGravacao,
   });
   if (!resultado.enviados) throw recusa("SERVICE_UNAVAILABLE", MENSAGEM_RESUMO_POR_EMAIL_NAO_SAIU);
-  return resultado;
+  return { ...resultado, paraDepois: preparado.paraDepois };
 }
 
 export type EnvioNoPainel = {
@@ -722,9 +724,6 @@ export async function definirEnvioAutomaticoDoResumo(dona: DonaDoEnvio, ligar: b
   });
   return { automatico: ligar };
 }
-
-/** A ação da auditoria da junção (server/juntar-reunioes.ts), escrita ali sem constante exportada. */
-const ACAO_DA_JUNCAO = "MEETINGS_JOINED";
 
 /**
  * A junção desta auditoria apagou um resumo da reunião que ficou? Sem o campo

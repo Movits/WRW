@@ -3063,6 +3063,7 @@
     "historico": "Already sent",
     "tentarDeNovo": "Try again",
     "reenviado": "Emails sent again: {{n}}.",
+    "ficaramParaDepois": "Left for later because of the 24-hour email limit: {{n}}. They are still saved: try again later.",
     "estados": {
       "pendente": "Queued",
       "enviado": "Sent",

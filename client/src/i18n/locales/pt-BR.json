@@ -3063,6 +3063,7 @@
     "historico": "Já mandado",
     "tentarDeNovo": "Tentar de novo",
     "reenviado": "E-mails mandados de novo: {{n}}.",
+    "ficaramParaDepois": "Ficaram para depois, pelo limite de e-mails em 24 horas: {{n}}. Continuam guardados: tente de novo mais tarde.",
     "estados": {
       "pendente": "Na fila",
       "enviado": "Enviado",

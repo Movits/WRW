@@ -3063,6 +3063,7 @@
     "historico": "Ya enviado",
     "tentarDeNovo": "Intentar de nuevo",
     "reenviado": "Correos enviados de nuevo: {{n}}.",
+    "ficaramParaDepois": "Quedaron para más tarde por el límite de correos en 24 horas: {{n}}. Siguen guardados: inténtalo más tarde.",
     "estados": {
       "pendente": "En cola",
       "enviado": "Enviado",

@@ -530,7 +530,9 @@ sem ele).
   ambiente do servidor em `/proc/1/environ`). Cada dona ocupa no máximo uma vaga do balcão
   (preparar de novo troca a ficha que ela não usou; com a preparação ou o download em curso,
   `AUDIO_JA_BAIXANDO`), e o download tem prazo total (`prazoTotalDoDownload`: o arquivo a
-  1 Mbit/s mais 10 min), além do de 5 min com a conexão parada.
+  1 Mbit/s mais 10 min), além do de 5 min com a conexão parada. As fichas e as vagas do
+  balcão ficam na memória do servidor: só valem com uma instância (a de hoje) e zeram a cada
+  deploy. Com mais de uma, iriam para o banco.
 - **Retenção dos arquivos de reunião** (decisão do Roberto de 26/11/2026, com a Política
   revisada pela Cris): o áudio (partes e gravação inteira), o PDF da reunião de documento
   e as fotos e os desenhos do resumo NÃO vencem pelo tempo; ficam até a dona excluir a

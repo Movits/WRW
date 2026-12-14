@@ -264,8 +264,33 @@ describe("o que já foi mandado", () => {
     expect(linhas[2]).toHaveTextContent("—");
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect(mutacao("deNovo").mutate).toHaveBeenCalledWith({ meetingId: ID });
-    act(() => mutacao("deNovo").opcoes.onSuccess?.({ enviados: 1, falharam: 0 }));
+    act(() => mutacao("deNovo").opcoes.onSuccess?.({ enviados: 1, falharam: 0, paraDepois: 0 }));
     expect(toast.success).toHaveBeenCalledWith("E-mails mandados de novo: 1.");
+  });
+
+  it("o Tentar de novo que mandou só o que cabia no teto avisa quantos ficaram para depois, e não só que deu certo", async () => {
+    duble.painel.mockReturnValue(consulta({ podeMandarDeNovo: true, envios: [{ id: "1", destinatario: ANA, origem: "participante", status: "falhou", automatico: false, createdAt: 1, enviadoEm: null }] }));
+    abrir();
+    act(() => mutacao("deNovo").opcoes.onSuccess?.({ enviados: 2, falharam: 0, paraDepois: 3 }));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenLastCalledWith("E-mails mandados de novo: 2.", {
+      description: "Ficaram para depois, pelo limite de e-mails em 24 horas: 3. Continuam guardados: tente de novo mais tarde.", duration: 10_000,
+    });
+    expect(duble.invalidarPainel).toHaveBeenCalledWith({ meetingId: ID });
+    // Parte falhou na Resend e parte ficou para depois: o aviso diz as duas coisas.
+    act(() => mutacao("deNovo").opcoes.onSuccess?.({ enviados: 2, falharam: 1, paraDepois: 3 }));
+    expect(toast.warning).toHaveBeenLastCalledWith("Saíram 2 e-mails, e 1 não saíram agora. O pedido ficou guardado: tente de novo.", {
+      description: "Ficaram para depois, pelo limite de e-mails em 24 horas: 3. Continuam guardados: tente de novo mais tarde.", duration: 10_000,
+    });
+    // Só a falha da Resend, sem ninguém para depois: o aviso de sempre.
+    act(() => mutacao("deNovo").opcoes.onSuccess?.({ enviados: 2, falharam: 1, paraDepois: 0 }));
+    expect(toast.warning).toHaveBeenLastCalledWith("Saíram 2 e-mails, e 1 não saíram agora. O pedido ficou guardado: tente de novo.");
+    // No idioma da tela.
+    await act(async () => { await i18n.changeLanguage("en"); });
+    act(() => mutacao("deNovo").opcoes.onSuccess?.({ enviados: 1, falharam: 0, paraDepois: 1 }));
+    expect(toast.warning).toHaveBeenLastCalledWith("Emails sent again: 1.", {
+      description: "Left for later because of the 24-hour email limit: 1. They are still saved: try again later.", duration: 10_000,
+    });
   });
 
   it("sem nada para mandar de novo, sem o botão", () => {

@@ -440,7 +440,7 @@ describe.skipIf(!temBanco)("Resumo por e-mail no banco (integração)", () => {
       await semearFalha(dona, meetingId, `velho-${sufixo()}@teste.invalid`, antesDaJanela());
       await semearLinhas(dona, crypto.randomUUID(), EMAILS_POR_DONA_EM_24H - 2);
       // As 48 da janela e o de antes, que sai agora: 49.
-      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 1, falharam: 0 });
+      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 1, falharam: 0, paraDepois: 0 });
       // Ele saiu agora (enviado_em) e conta: 49 mais 2 passa de 50.
       const erro = await recusaDe(mandarResumoPorEmail(dona, meetingId, pedido({ paraMim: true, outros: [`novo-${sufixo()}@teste.invalid`] }), REQUISICAO));
       expect(erro).toMatchObject({ code: "TOO_MANY_REQUESTS", message: MENSAGEM_RESUMO_POR_EMAIL_TETO_DA_DONA });
@@ -456,7 +456,7 @@ describe.skipIf(!temBanco)("Resumo por e-mail no banco (integração)", () => {
       await semearFalha(dona, meetingId, nomes.deHoje, Date.now() - 60_000);
       // Com a de hoje, que já conta, são 49: cabe só uma das duas antigas.
       await semearLinhas(dona, crypto.randomUUID(), EMAILS_POR_DONA_EM_24H - 2);
-      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 2, falharam: 0 });
+      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 2, falharam: 0, paraDepois: 1 });
       expect(loteMandado().map(item => item.to).sort()).toEqual([nomes.deHoje, nomes.primeira].sort());
       const depois = new Map((await linhasDa(meetingId)).map(l => [l.destinatario, l.status]));
       expect(depois.get(nomes.segunda)).toBe("falhou");
@@ -481,7 +481,7 @@ describe.skipIf(!temBanco)("Resumo por e-mail no banco (integração)", () => {
       } finally {
         soltar();
       }
-      await expect(primeiro).resolves.toEqual({ enviados: 1, falharam: 0 });
+      await expect(primeiro).resolves.toEqual({ enviados: 1, falharam: 0, paraDepois: 0 });
       expect(dubles.lote).toHaveBeenCalledTimes(1);
     });
 
@@ -573,7 +573,7 @@ describe.skipIf(!temBanco)("Resumo por e-mail no banco (integração)", () => {
       expect(loteMandado(0)[0].text).not.toContain("6 dígitos");
       const senha = await novaSenhaDoLink(dona.openId, meetingId, provaDa(dona));
       dubles.lote.mockImplementation(async lista => lista.map(() => true));
-      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 1, falharam: 0 });
+      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 1, falharam: 0, paraDepois: 0 });
       const [item] = loteMandado(1);
       expect(item.text).toContain(PEDE_A_SENHA_DA_DONA);
       expect(item.text).not.toContain(senha);
@@ -626,7 +626,7 @@ describe.skipIf(!temBanco)("Resumo por e-mail no banco (integração)", () => {
       dubles.lote.mockImplementation(async lista => lista.map(() => false));
       await recusaDe(mandarResumoPorEmail(dona, meetingId, pedido({ paraMim: true, participantes: [ana] }), REQUISICAO));
       dubles.lote.mockImplementation(async lista => lista.map(() => true));
-      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 2, falharam: 0 });
+      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 2, falharam: 0, paraDepois: 0 });
       for (const n of [0, 1]) {
         for (const item of loteMandado(n)) {
           expect(item.text, `${n} ${item.to}`).toContain(SEM_AUDIO);
@@ -687,7 +687,7 @@ describe.skipIf(!temBanco)("Resumo por e-mail no banco (integração)", () => {
       expect((await painelDoResumoPorEmail(dona.openId, meetingId)).podeMandarDeNovo).toBe(true);
 
       dubles.lote.mockImplementation(async lista => lista.map(() => true));
-      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 2, falharam: 0 });
+      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 2, falharam: 0, paraDepois: 0 });
       linhas = await linhasDa(meetingId);
       expect(linhas.map(l => [l.status, l.tentativas])).toEqual([["enviado", 2], ["enviado", 2]]);
       expect(await auditoriaDa(meetingId, ACAO_RESUMO_POR_EMAIL_DE_NOVO)).toHaveLength(1);
@@ -814,7 +814,7 @@ describe.skipIf(!temBanco)("Resumo por e-mail no banco (integração)", () => {
       const { dona, meetingId } = await cenario({ link: true });
       const presa = await linhaPendente(dona, meetingId, 6 * 60_000);
       expect((await painelDoResumoPorEmail(dona.openId, meetingId)).podeMandarDeNovo).toBe(true);
-      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 1, falharam: 0 });
+      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 1, falharam: 0, paraDepois: 0 });
       expect(loteMandado().map(item => item.to)).toEqual([presa.destinatario]);
       expect((await linhasDa(meetingId)).find(l => l.id === presa.id)).toMatchObject({ status: "enviado", tentativas: 1 });
     });
@@ -930,7 +930,7 @@ describe.skipIf(!temBanco)("Resumo por e-mail no banco (integração)", () => {
       expect((await linhasDa(meetingId)).map(l => l.status)).toEqual(["falhou"]);
       dubles.lote.mockImplementation(async lista => lista.map(() => true));
       // A linha automática não pede o link aberto: o Tentar de novo a manda com ele desligado.
-      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 1, falharam: 0 });
+      await expect(mandarResumoPorEmailDeNovo(dona, meetingId, REQUISICAO)).resolves.toEqual({ enviados: 1, falharam: 0, paraDepois: 0 });
       expect(loteMandado(1)[0].html).toContain(`/meetings/${meetingId}`);
     });
   });

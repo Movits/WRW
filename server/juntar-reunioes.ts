@@ -73,6 +73,12 @@ import { RECUSAS_DA_JUNCAO, REUNIOES_POR_JUNCAO_MAX, type CodigoDaRecusaDaJuncao
  * dos 30 dias, só recusa o áudio marcado para sair.
  */
 
+/**
+ * A ação da auditoria da junção. O envio automático do resumo
+ * (server/resumo-por-email.ts) a lê para saber se o resumo é o primeiro da reunião.
+ */
+export const ACAO_DA_JUNCAO = "MEETINGS_JOINED";
+
 type CodigoTrpc = "BAD_REQUEST" | "NOT_FOUND" | "CONFLICT" | "PRECONDITION_FAILED";
 
 /** Recusa da junção: o código tRPC e o código que a tela traduz. Nada foi escrito. */
@@ -474,7 +480,7 @@ export async function juntarReunioes(ownerId: string, idsPedidos: readonly strin
     const linkAbertoDesligado = reunioes.some(reuniao => reuniao.shareToken);
     await tx.insert(auditLogs).values({
       userId: prova.userId,
-      action: "MEETINGS_JOINED",
+      action: ACAO_DA_JUNCAO,
       resource: "meetings",
       resourceId: alvo.id,
       // Só ids, contagens, horas e versões: nenhum título, nome ou fala. A prova

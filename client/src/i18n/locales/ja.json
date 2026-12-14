@@ -3063,6 +3063,7 @@
     "historico": "送信済み",
     "tentarDeNovo": "もう一度試す",
     "reenviado": "再送信したメール：{{n}}件。",
+    "ficaramParaDepois": "24時間のメール上限のため、後回しになったメール：{{n}}件。引き続き保存されています。時間をおいてもう一度お試しください。",
     "estados": {
       "pendente": "待機中",
       "enviado": "送信済み",
